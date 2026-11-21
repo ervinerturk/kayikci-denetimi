@@ -2837,22 +2837,23 @@ function rutYukle(u, email){
   // 1) Bu cihazda daha önce yüklenmiş kopya varsa hemen kullan (sahada çevrimdışı çalışabilsin)
   try{
     var c=JSON.parse(localStorage.getItem(anahtar)||'null');
-    if(c && c.rut){ rutVerisiUygula(c.rut, u.gy, c.tel); if(c.ad) musteriAdlariUygula(c.ad); _rutYenile(); }
+    if(c && c.rut && c.telV!==2){ delete c.tel; try{ localStorage.setItem(anahtar, JSON.stringify(c)); }catch(e2){} }   // v65 (KVKK): eski kopyadaki tüm-ekip telefon listesi silinir
+    if(c && c.rut){ rutVerisiUygula(c.rut, u.gy, c.telV===2?c.tel:null); if(c.ad) musteriAdlariUygula(c.ad); _rutYenile(); }
   }catch(e){}
   if(!_db || !u.gy) return;
   // 2) Sunucudan güncelini al
   Promise.all([
     _db.collection('rutlar').doc(u.gy).get(),
-    _db.collection('ayarlar').doc('tel').get().catch(function(){ return null; }),
+    _db.collection('stTelefon').doc(u.gy).get().catch(function(){ return null; }),   // v65 (KVKK): yalnız kendi ekibinin telefonları
     _db.collection('ayarlar').doc('musteriAdlari').get().catch(function(){ return null; })
   ]).then(function(s){
     var rutDoc = (s[0] && s[0].exists) ? s[0].data() : null;
-    var tel = (s[1] && s[1].exists) ? s[1].data() : null;
+    var tel = (s[1] && s[1].exists && s[1].data()) ? (s[1].data().tel||null) : null;
     var adlar = (s[2] && s[2].exists) ? s[2].data() : null;
     if(!rutDoc){ toast('⚠️ Müşteri rut listesi sunucuda yok. Satış Müdürü rut dosyasını yüklemeli.','e'); return; }
     rutVerisiUygula(rutDoc, u.gy, tel);
     if(adlar) musteriAdlariUygula(adlar);
-    try{ localStorage.setItem(anahtar, JSON.stringify({rut:rutDoc, tel:tel, ad:adlar, zaman:Date.now()})); }catch(e){}
+    try{ localStorage.setItem(anahtar, JSON.stringify({rut:rutDoc, tel:tel, telV:2, ad:adlar, zaman:Date.now()})); }catch(e){}
     _rutYenile();
   }).catch(function(err){
     if(!Object.keys(RUT).length) toast('⚠️ Müşteri listesi yüklenemedi: '+err.message,'e');
@@ -3169,13 +3170,13 @@ function onizlemeRutYukle(gy){
   if(!gy || !_db){ _rutYenile(); return; }
   Promise.all([
     _db.collection('rutlar').doc(gy).get(),
-    _db.collection('ayarlar').doc('tel').get().catch(function(){ return null; }),
+    _db.collection('stTelefon').doc(gy).get().catch(function(){ return null; }),
     _db.collection('ayarlar').doc('musteriAdlari').get().catch(function(){ return null; })
   ]).then(function(s){
     if((document.getElementById('sYon')||{}).value!==gy) return;   // bu arada başka GY seçildiyse eskiyi uygulama
     var rutDoc=(s[0]&&s[0].exists)?s[0].data():null;
     if(!rutDoc){ toast('⚠️ '+gy+' için rut listesi sunucuda yok.','e'); _rutYenile(); return; }
-    rutVerisiUygula(rutDoc, gy, (s[1]&&s[1].exists)?s[1].data():null);
+    rutVerisiUygula(rutDoc, gy, (s[1]&&s[1].exists&&s[1].data())?(s[1].data().tel||null):null);
     if(s[2]&&s[2].exists) musteriAdlariUygula(s[2].data());
     _rutYenile();
   }).catch(function(err){ toast('⚠️ Rut yüklenemedi: '+err.message,'e'); });

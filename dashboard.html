@@ -708,10 +708,38 @@ function gorevDinleyiciBaslat(){
       return g; }).filter(function(g){ return /^[A-Za-z0-9]{20,40}$/.test(g.kod); });
     guncelle();
   }, function(err){ console.warn('Görev dinleme hatası:', err && err.message); _gorevDinleyiciBasladi=false; });
-  db.collection('ayarlar').doc('tel').get().then(function(d){
-    var t=(d && d.exists && d.data()) || {};
+  // v65 (KVKK): GY yalnız kendi ekibinin telefon belgesini (stTelefon/{GY}) okur; tüm liste (ayarlar/tel) yalnız Müdür'de
+  var kk=_dashKullanici||{};
+  var telOku=kk.gy ? db.collection('stTelefon').doc(kk.gy).get().then(function(d){ return (d && d.exists && d.data() && d.data().tel) || {}; })
+                   : db.collection('ayarlar').doc('tel').get().then(function(d){ return (d && d.exists && d.data()) || {}; });
+  telOku.then(function(t){
     Object.keys(t).forEach(function(k){ var m=String(t[k]==null?'':t[k]).replace(/[^0-9]/g,'').match(/0?(5\d{9})$/); if(m) _stTel[k]='0'+m[1]; });
+    if(!kk.gy && !kk.operator && !kk.izleyici && !kk.onizleme) _telEkipDagit(t);
   }).catch(function(){});
+}
+// v65 (KVKK): Müdür'ün tam telefon listesi ekiplere bölünür → stTelefon/{GY adı} = {tel:{ST adı: numara}}. Ekipte olmayan
+// temsilcinin numarası hiçbir GY belgesine yazılmaz (yalnız Müdür görür). İçerik değişmediyse yazılmaz.
+function _telAnahtar(s){ return String(s||'').toLocaleUpperCase('tr-TR').replace(/\s+/g,' ').trim(); }
+function _telEkipDagit(t){
+  if(!db || !t || !Object.keys(YO).length) return Promise.resolve(null);
+  var harita={}; Object.keys(t).forEach(function(k){ var m=String(t[k]==null?'':t[k]).replace(/[^0-9]/g,'').match(/0?(5\d{9})$/); if(m) harita[_telAnahtar(k)]={ad:k, tel:'0'+m[1]}; });
+  var kullanilan={}, isler=[];
+  Object.keys(YO).forEach(function(gy){
+    var tel={};
+    (YO[gy]||[]).forEach(function(st){ var h=harita[_telAnahtar(st)]; if(h){ tel[st]=h.tel; kullanilan[_telAnahtar(st)]=1; } });
+    var ref=db.collection('stTelefon').doc(gy);
+    isler.push(ref.get().then(function(d){
+      var eski=(d && d.exists && d.data() && d.data().tel) || {};
+      var ayni=JSON.stringify(Object.keys(eski).sort().map(function(k){ return [k,eski[k]]; }))===JSON.stringify(Object.keys(tel).sort().map(function(k){ return [k,tel[k]]; }));
+      if(ayni) return 0;
+      return ref.set({tel:tel, guncel:new Date().toISOString()}).then(function(){ return 1; });
+    }));
+  });
+  return Promise.all(isler).then(function(x){
+    var yazilan=x.reduce(function(a,b){ return a+b; },0), disari=Object.keys(harita).filter(function(k){ return !kullanilan[k]; }).length;
+    if(yazilan) try{ _dashTost('🔒 Telefonlar ekiplere dağıtıldı ('+yazilan+' ekip güncellendi'+(disari?', '+disari+' numara hiçbir ekipte değil — yalnız Müdür görür':'')+').'); }catch(e){}
+    return {yazilan:yazilan, disari:disari};
+  }).catch(function(err){ console.warn('Telefon dağıtımı:', err && err.message); });
 }
 function _gorevLinki(kod){ return location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/,'')+'gorev.html?k='+kod; }
 function _gorevHatirlatUrl(g){
@@ -2061,7 +2089,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-11-20f';
+var SURUM='2026-11-21b';
 (function(){
   var son=0;
   function bant(){
@@ -2498,9 +2526,9 @@ function _ciroCiz(){
 // Cumartesi iş günü; Pazar, dini bayramlar ve resmi tatiller (çalışılsa da) yıllık izinden düşülmez (md.56); arife tam iş günü. TC kimlik no hiçbir zaman okunmaz/saklanmaz.
 // Firestore: izinPersonel/{_bkKat(ad)}  ·  izinKayit/{otomatik}  (silme yok: durum 'iptal')
 var _izAcik=false, _izP=null, _izK=null, _izYuk=false, _izHata='', _izAcikP=Object.create(null), _izAy='', _izAra='', _izGY='', _izGorev='', _izAktar=null, _izDurumF='aktif', _izPDuz=null, _izGor='liste', _izChip='tumu', _izSec='', _izOnSec='';
-var IZ_SECIM=[['yillik','Yıllık İzin (Bakiyeden Düşer)','yillik',''],['m_evlilik','Mazeret - Evlilik (3 Gün)','mazeret','evlilik'],['m_olum','Mazeret - Ölüm (3 Gün)','mazeret','olum'],['m_babalik','Mazeret - Babalık (5 Gün)','mazeret','babalik'],['rapor','Sağlık Raporu (Teşhis Girilmez)','rapor',''],['ucretsiz','Ücretsiz İzin','ucretsiz',''],['idari','İdari İzin','idari','']];
+var IZ_SECIM=[['yillik','Yıllık İzin (Bakiyeden Düşer)','yillik',''],['m_evlilik','Mazeret - Evlilik (3 Gün)','mazeret','evlilik'],['m_olum','Mazeret - Ölüm (3 Gün)','mazeret','olum'],['m_babalik','Mazeret - Babalık (5 Gün)','mazeret','babalik'],['ozel','Özel Durum (Açıklama Girilmez)','ozel',''],['ucretsiz','Ücretsiz İzin','ucretsiz',''],['idari','İdari İzin','idari','']];
 var IZ_GOREVLER=['ST','Yedek Temsilci','GY','Satış Müdürü','Depo / Şoför','Ofis','Diğer'];
-var IZ_TUR={yillik:['Yıllık izin','#3B82F6','#EFF6FF','#1D4ED8'], mazeret:['Mazeret izni','#8B5CF6','#F5F3FF','#6D28D9'], rapor:['Sağlık raporu','#EF4444','#FEF2F2','#B91C1C'], ucretsiz:['Ücretsiz izin','#94A3B8','#F1F5F9','#475569'], idari:['İdari izin','#14B8A6','#F0FDFA','#0F766E']};
+var IZ_TUR={yillik:['Yıllık izin','#3B82F6','#EFF6FF','#1D4ED8'], mazeret:['Mazeret izni','#8B5CF6','#F5F3FF','#6D28D9'], ozel:['Özel durum','#EF4444','#FEF2F2','#B91C1C'], ucretsiz:['Ücretsiz izin','#94A3B8','#F1F5F9','#475569'], idari:['İdari izin','#14B8A6','#F0FDFA','#0F766E']};
 var IZ_MAZERET=[['evlilik','Evlilik (3 gün)',3],['olum','Ölüm (3 gün)',3],['babalik','Babalık (5 gün)',5],['diger','Diğer mazeret',0]];
 // Resmi tatiller — md.56: izin süresine rastlayan genel tatil günleri yıllık izinden düşülmez.
 // 'd' = dini bayram (iş yerinde çalışılmıyor), 'r' = resmi/ulusal tatil (iş yerinde çalışılıyor, mesai ücreti). Arifeler tam iş günü (Müdür kararı 01.11.2026).
@@ -2609,10 +2637,28 @@ function izinOku(){
   Promise.all([q('izinPersonel'), q('izinKayit')]).then(function(l){
     var n=function(x){ return _izSayi(x); };
     _izP=l[0].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, ad:_bkTemiz(v.ad,80)||d.id, gorev:_bkTemiz(v.gorev,30)||'—', gy:_bkTemiz(v.gy,60), giris:/^\d{4}-\d{2}-\d{2}$/.test(v.giris||'')?v.giris:'', yil:Math.round(Number(v.yil)||0), devir:n(v.devir), hak:n(v.hak), kul0:n(v.kul0), not0:_bkTemiz(v.not0,600), aktif:v.aktif!==false, excelAd:_bkTemiz(v.excelAd,80), hakManuel:!!v.hakManuel, hakExcel:_izSayi(v.hakExcel), hakNot:_bkTemiz(v.hakNot,120), elle:!!v.elle, kaynak:_bkTemiz(v.kaynak,120), cikis:/^\d{4}-\d{2}-\d{2}$/.test(v.cikis||'')?v.cikis:'', cikisKalan:_izSayi(v.cikisKalan), gecmis:(Array.isArray(v.gecmis)?v.gecmis:[]).slice(-50).map(function(g){ return {z:_bkTemiz(g&&g.z,30), k:_bkTemiz(g&&g.k,80), i:_bkTemiz(g&&g.i,200)}; })}; });
-    _izK=l[1].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, pid:_bkTemiz(v.pid,80), ad:_bkTemiz(v.ad,80), gy:_bkTemiz(v.gy,60), tur:IZ_TUR[v.tur]?v.tur:'idari', alt:_bkTemiz(v.alt,20), bas:_bkTemiz(v.bas,10), bit:_bkTemiz(v.bit,10), yarim:!!v.yarim, gun:n(v.gun), yerine:_bkTemiz(v.yerine,80), aciklama:_bkTemiz(v.aciklama,300), durum:v.durum==='iptal'?'iptal':'aktif', giren:_bkTemiz(v.giren,80), zaman:_bkTemiz(v.zaman,30), iptalEden:_bkTemiz(v.iptalEden,80), iptalZaman:_bkTemiz(v.iptalZaman,30)}; })
+    _izK=l[1].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, pid:_bkTemiz(v.pid,80), ad:_bkTemiz(v.ad,80), gy:_bkTemiz(v.gy,60), tur:v.tur==='rapor'?'ozel':(IZ_TUR[v.tur]?v.tur:'idari'), _eskiTur:v.tur==='rapor', alt:_bkTemiz(v.alt,20), bas:_bkTemiz(v.bas,10), bit:_bkTemiz(v.bit,10), yarim:!!v.yarim, gun:n(v.gun), yerine:_bkTemiz(v.yerine,80), aciklama:_bkTemiz(v.aciklama,300), durum:v.durum==='iptal'?'iptal':'aktif', giren:_bkTemiz(v.giren,80), zaman:_bkTemiz(v.zaman,30), iptalEden:_bkTemiz(v.iptalEden,80), iptalZaman:_bkTemiz(v.iptalZaman,30)}; })
       .filter(function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x.bas) && /^\d{4}-\d{2}-\d{2}$/.test(x.bit); });
     _izYuk=false; _izHata=''; _bagDeneme.izin=0; _izinCiz(); if(typeof _yoCiz==='function') _yoCiz();
+    _izRaporTasi();
   }).catch(function(err){ _izYuk=false; _izHata=(err&&err.message)||String(err); _izinCiz(); if(typeof _yoCiz==='function') _yoCiz(); _bagOto('izin','izinOku',_izHata); });
+}
+// v65 (KVKK): eski "Sağlık raporu" (tur:'rapor') kayıtları "Özel durum" (tur:'ozel') türüne taşınır. Yalnız Satış Müdürü, önizleme dışında.
+var _izTasiyor=false;
+function _dashTost(m){   // kısa bilgi kutusu (alt orta, 7 sn)
+  var d=document.createElement('div'); d.textContent=m;
+  d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#1F3864;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw;';
+  document.body.appendChild(d); setTimeout(function(){ if(d.parentNode) d.parentNode.removeChild(d); }, 7000);
+}
+function _izRaporTasi(){
+  var k=_dashKullanici; if(!db || !k || k.gy || k.operator || k.izleyici || k.onizleme || _izTasiyor) return;
+  var eski=(_izK||[]).filter(function(x){ return x._eskiTur; }); if(!eski.length) return;
+  _izTasiyor=true;
+  var gruplar=[]; for(var i=0;i<eski.length;i+=400) gruplar.push(eski.slice(i,i+400));
+  var tamam=0;
+  gruplar.reduce(function(p,g){ return p.then(function(){ var b=db.batch(); g.forEach(function(x){ b.update(db.collection('izinKayit').doc(x.id),{tur:'ozel'}); }); return b.commit().then(function(){ tamam+=g.length; g.forEach(function(x){ x._eskiTur=false; }); }); }); }, Promise.resolve())
+    .then(function(){ _izTasiyor=false; try{ _dashTost('🔒 KVKK: '+tamam+' eski "Sağlık raporu" kaydı "Özel durum" türüne taşındı.'); }catch(e){} })
+    .catch(function(err){ _izTasiyor=false; console.warn('İzin türü taşıma:', err && err.message); try{ _dashTost('⚠️ Eski izin kayıtları taşınamadı ('+((err&&err.message)||err)+'). Firestore kuralları v65 yayınlandı mı?'); }catch(e){} });
 }
 // ── Hesap ──
 function _izDurum(p){   // bakiye
@@ -2645,7 +2691,7 @@ function izinPAcKapa(id){ izinSec(id); }
 function izinAyKaydir(n){ var p=_izAy.split('-'), d=new Date(Date.UTC(+p[0],+p[1]-1+n,1)); _izAy=_izS(d).slice(0,7); _izinCiz(); }
 function izinFiltre(alan, v){ if(alan==='ara') _izAra=v; else if(alan==='gy') _izGY=v; else if(alan==='chip') _izChip=v; else if(alan==='gor') _izGor=(v==='takvim'?'takvim':'liste'); else _izGorev=v; _izinCiz(alan==='ara'); }
 function _izTag(t, alt){ var T=IZ_TUR[t]||IZ_TUR.idari, a=''; if(t==='mazeret' && alt){ IZ_MAZERET.forEach(function(m){ if(m[0]===alt) a=' · '+m[1].replace(/\s*\(.*\)/,'').toLocaleLowerCase('tr-TR'); }); }
-  return '<span class="iz-pill" style="background:'+T[2]+';color:'+T[3]+';">'+_kac(T[0].replace(' izni','').replace('Sağlık r','R')+a)+'</span>'; }
+  return '<span class="iz-pill" style="background:'+T[2]+';color:'+T[3]+';">'+_kac(T[0].replace(' izni','')+a)+'</span>'; }
 var IZ_RENK=['#0F766E','#2563EB','#7C3AED','#EA580C','#0891B2','#B45309','#DB2777','#4F46E5'];
 function _izAv(p, b){ var s=String(p.ad||'').split(/\s+/), h=0, k=_bkKat(p.ad); for(var i=0;i<k.length;i++) h=(h*31+k.charCodeAt(i))%9973;
   return '<span class="iz-av" style="'+(b?'width:42px;height:42px;font-size:14px;':'')+'background:'+IZ_RENK[h%IZ_RENK.length]+';">'+_kac(((s[0]||'')[0]||'')+((s[1]||'')[0]||''))+'</span>'; }
@@ -2728,7 +2774,7 @@ function _izinCiz(sadeceListe){
         +'<span class="c-kid" style="color:var(--mid);font-size:12px;">'+d.kid.y+' yıl</span>'
         +'<div class="c-kul"><div class="iz-bar"><i style="width:'+pay.toFixed(0)+'%;background:'+(d.kal<0?'#DC2626':'#0D9488')+';"></i></div><small style="color:var(--soft);font-size:10px;">'+_izGunYaz(d.kul)+' / '+_izGunYaz(d.top)+' gün</small></div>'
         +'<span class="iz-kal" data-iz-kalan style="color:'+kr+';">'+_izGunYaz(d.kal)+'</span>'
-        +'<span class="c-sira">'+(s?'<span class="iz-pill" style="background:'+IZ_TUR[s.tur][2]+';color:'+IZ_TUR[s.tur][3]+';">'+_kac(IZ_TUR[s.tur][0].replace(' izni','').replace('Sağlık r','R'))+' '+_izKisa(s.bas)+(s.bit!==s.bas?'–'+_izKisa(s.bit):'')+'</span>':'<span style="color:#CBD5E1;">—</span>')+'</span>'
+        +'<span class="c-sira">'+(s?'<span class="iz-pill" style="background:'+IZ_TUR[s.tur][2]+';color:'+IZ_TUR[s.tur][3]+';">'+_kac(IZ_TUR[s.tur][0].replace(' izni',''))+' '+_izKisa(s.bas)+(s.bit!==s.bas?'–'+_izKisa(s.bit):'')+'</span>':'<span style="color:#CBD5E1;">—</span>')+'</span>'
         +'<span><span class="iz-pill" data-iz-durum style="background:'+e[1]+';color:'+e[2]+';">'+_kac(e[0])+'</span></span></div>'; }); });
   if(!satir) liste+='<div style="padding:18px;text-align:center;color:var(--mid);font-size:13px;">Bu filtrede personel yok.</div>';
   liste='<div id="izListe">'+liste+'</div><div style="font-size:11px;color:var(--soft);padding:8px 14px 12px;">Kalan = Devir + Yıllık hak − Kullanılan (Excel\'e işlenmiş + panelde girilen yıllık izinler). Satıra dokununca personel kartı açılır.</div>';
@@ -2749,7 +2795,7 @@ function _izinCiz(sadeceListe){
         for(var g2=1; g2<=gs; g2++){ var d2=ay+'-'+('0'+g2).slice(-2), pz2=_izD(d2).getUTCDay()===0, tt2=IZ_TATIL[d2], x=null, bg='';
           if(!pz2 && tt2!=='d') ky.forEach(function(k){ if(k.bas<=d2 && k.bit>=d2) x=k; });
           if(x) bg='background:'+IZ_TUR[x.tur][1]+';'+(tt2==='r'?'opacity:.55;':''); else if(pz2) bg='background:#F1F5F9;'; else if(tt2==='d') bg='background:#FEE2E2;'; else if(tt2==='r') bg='background:#FEF3C7;';
-          var etk=(x && (d2===x.bas || g2===1))?'<span>'+_kac(IZ_TUR[x.tur][0].replace(' izni','').replace('Sağlık r','R'))+'</span>':'';
+          var etk=(x && (d2===x.bas || g2===1))?'<span>'+_kac(IZ_TUR[x.tur][0].replace(' izni',''))+'</span>':'';
           h+='<div class="gc" data-iz-gun="'+d2+'" data-iz-tp="'+_kac(p.id)+'" style="'+bg+(d2===bugun?'box-shadow:inset 2px 0 0 #DC2626;':'')+'">'+etk+'</div>'; } }); });
     h+='</div></div><div style="display:flex;gap:12px;font-size:11px;color:var(--mid);padding:10px 14px;flex-wrap:wrap;">'+Object.keys(IZ_TUR).map(function(t){ return '<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:'+IZ_TUR[t][1]+';"></i>'+_kac(IZ_TUR[t][0])+'</span>'; }).join('')
       +'<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:#F1F5F9;border:1px solid #ddd;"></i>Pazar</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:#FEE2E2;"></i>Dini bayram (çalışılmıyor)</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:#FEF3C7;"></i>Resmi tatil (çalışılıyor · yıllık izinden düşmez)</span></div>';
@@ -2810,7 +2856,7 @@ function _izDrawerHtml(){
   if(!l.length) h+='<div style="font-size:12px;color:var(--mid);padding:8px 0;">Panelde girilmiş izin yok.</div>';
   l.forEach(function(x){ var ip=x.durum==='iptal', gel=x.bit>=bugun;
     h+='<div class="iz-hl" data-iz-kayit="'+_kac(x.id)+'" style="'+(ip?'opacity:.55;':'')+'"><div style="min-width:0;'+(ip?'text-decoration:line-through;':'')+'"><b>'+_izTr(x.bas)+(x.bit!==x.bas?' – '+_izTr(x.bit):'')+'</b>'+(x.yarim?' (yarım)':'')+' '+_izTag(x.tur,x.alt)
-      +'<div style="color:var(--soft);font-size:11px;margin-top:2px;">'+_izGunYaz(x.gun)+' gün'+(x.yerine?' · yerine: '+_kac(x.yerine):'')+((R.gy && x.tur==='rapor') || !x.aciklama?'':' · '+_kac(x.aciklama))+'</div><div style="color:var(--soft);font-size:10px;">'+_kac(x.giren.split('@')[0])+' · '+_kac(_bkZamanTr(x.zaman))+(ip?' · İptal: '+_kac(x.iptalEden.split('@')[0])+' '+_kac(_bkZamanTr(x.iptalZaman)):'')+'</div></div>'
+      +'<div style="color:var(--soft);font-size:11px;margin-top:2px;">'+_izGunYaz(x.gun)+' gün'+(x.yerine?' · yerine: '+_kac(x.yerine):'')+((R.gy && x.tur==='ozel') || !x.aciklama?'':' · '+_kac(x.aciklama))+'</div><div style="color:var(--soft);font-size:10px;">'+_kac(x.giren.split('@')[0])+' · '+_kac(_bkZamanTr(x.zaman))+(ip?' · İptal: '+_kac(x.iptalEden.split('@')[0])+' '+_kac(_bkZamanTr(x.iptalZaman)):'')+'</div></div>'
       +'<div style="display:flex;gap:4px;flex-shrink:0;">'+(ip?'<span class="iz-pill" style="background:#FEF2F2;color:#B91C1C;">İptal</span>':(gel?'<span class="iz-pill" style="background:#EFF6FF;color:#1D4ED8;">Planlı</span>':''))
       +(!ip?'<button type="button" class="iz-btn" data-iz-form="'+_kac(x.id)+'" onclick="izinFormYazdir(this.getAttribute(\'data-iz-form\'))" title="İzin formu yazdır">🖨</button>':'')
       +(R.yaz && !ip?'<button type="button" class="iz-btn k" data-iz-iptal="'+_kac(x.id)+'" onclick="izinIptal(this.getAttribute(\'data-iz-iptal\'))">İptal</button>':'')+'</div></div>'; });
@@ -2830,7 +2876,7 @@ function izinFormYazdir(kid){
     +sat('İzin Türü',e(tur))+sat('İzin Başlangıcı',_izTr(x.bas)+' '+IZ_GUNLER[_izD(x.bas).getUTCDay()])+sat('İzin Bitişi',_izTr(x.bit)+' '+IZ_GUNLER[_izD(x.bit).getUTCDay()]+(x.yarim?' (yarım gün)':''))
     +sat('İşe Dönüş Tarihi',_izTr(_izDonus(x.bit))+' '+IZ_GUNLER[_izD(_izDonus(x.bit)).getUTCDay()])+sat('İzin Süresi','<b>'+_izGunYaz(x.gun)+' iş günü</b> (Pazar, dini bayram ve resmi tatiller hariç)')
     +(x.tur==='yillik' && d?sat('Yıllık İzin Durumu ('+(p.yil||'')+', güncel)','Devir '+_izGunYaz(p.devir)+' + Hak '+_izGunYaz(p.hak)+' = '+_izGunYaz(d.top)+' gün · Kullanılan '+_izGunYaz(d.kul)+' · <b>Kalan '+_izGunYaz(d.kal)+' gün</b>'):'')
-    +(x.yerine?sat('Yerine Bakacak',e(x.yerine)):'')+(x.aciklama && x.tur!=='rapor'?sat('Açıklama',e(x.aciklama)):'')
+    +(x.yerine?sat('Yerine Bakacak',e(x.yerine)):'')+(x.aciklama && x.tur!=='ozel'?sat('Açıklama',e(x.aciklama)):'')
     +'</table><p>Yukarıda belirtilen tarihler arasında izin kullanmak istiyorum.</p>'
     +'<div class="imz"><div>Personel<br><br>'+e(p.ad)+'</div><div>Grup Yöneticisi<br><br>'+e(p.gy||'')+'</div><div>Satış Müdürü<br><br>Onay</div></div>'
     +'<div class="not">Kayıt no: '+e(x.id)+' · Giriş: '+e(x.giren)+' · '+e(_bkZamanTr(x.zaman))+(x.durum==='iptal'?' · <b>İPTAL EDİLMİŞ KAYIT</b>':'')+' · Bu form İzin Takip panelinden üretilmiştir.</div>'
@@ -2914,12 +2960,12 @@ function _izForm(){
   var sec=IZ_SECIM.filter(function(x){ return x[0]===v('izfTur'); })[0]||IZ_SECIM[0];
   var p=(_izP||[]).filter(function(x){ return x.id===v('izfP'); })[0]||null, tur=sec[2], bas=v('izfBas'), bit=v('izfBit'), yarim=v('izfYarim')==='1';
   if(yarim) bit=bas;
-  return {p:p, tur:tur, alt:sec[3], bas:bas, bit:bit, yarim:yarim, gun:_izGunHesap(bas,bit,yarim), yerine:v('izfYerine'), aciklama:tur==='rapor'?'':_bkTemiz(v('izfAc'),300)};
+  return {p:p, tur:tur, alt:sec[3], bas:bas, bit:bit, yarim:yarim, gun:_izGunHesap(bas,bit,yarim), yerine:v('izfYerine'), aciklama:tur==='ozel'?'':_bkTemiz(v('izfAc'),300)};
 }
 function izinFormHesap(turDegisti){
   var e=function(id){ return document.getElementById(id); }; if(!e('izfHesap')) return;
   var tur=e('izfTur').value;
-  e('izfAcL').style.display=tur==='rapor'?'none':'';
+  e('izfAcL').style.display=tur==='ozel'?'none':'';
   if(e('izfYarim').value==='1'){ e('izfBit').value=e('izfBas').value; e('izfBit').disabled=true; } else e('izfBit').disabled=false;
   if(turDegisti && tur.indexOf('m_')===0){ var alt=tur.slice(2), g=0; IZ_MAZERET.forEach(function(x){ if(x[0]===alt) g=x[2]; }); if(g && e('izfBas').value){ var s=e('izfBas').value, n=0, t=0; while(t<g && n<30){ t+=_izGunDegeri(s); if(t<g) s=_izEkle(s,1); n++; } e('izfBit').value=s; } }
   var F=_izForm(), h='', u='', mk=false;
@@ -4715,6 +4761,8 @@ function rutFirebaseYukle(){
   
   if(_rutVerisi.tel && !_rutVerisi.rut){
     db.collection('ayarlar').doc('tel').set(_rutVerisi.tel).then(function(){
+      return _telEkipDagit(_rutVerisi.tel);
+    }).then(function(){
       document.getElementById('rutProgressBar').style.width='100%';
       document.getElementById('rutProgressMsg').textContent='✅ Telefonlar sunucuya aktarıldı. Bu dosyayı artık silebilirsiniz.';
       btn.textContent='✅ Tamamlandı';
