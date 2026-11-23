@@ -3244,9 +3244,10 @@ var IPA={   // aktiviteler: ad, ikon, ST zorunlu mu, sayı alanı etiketi
   sevk:   {ad:'Ürün Sevk Desteği',      ik:'📦', st:false, sayi:'Müşteri / koli'},
   stand:  {ad:'Stand Kurulum Desteği',  ik:'🧱', st:false, sayi:'Kurulan stand'},
   ofis:   {ad:'Ofis Çalışması',         ik:'🏢', st:false, sayi:''},
-  tahsil: {ad:'Ödeme/Tahsilat Takibi',  ik:'💰', st:false, sayi:'Müşteri / tutar'}
+  tahsil: {ad:'Ödeme/Tahsilat Takibi',  ik:'💰', st:false, sayi:'Müşteri / tutar'},
+  izin:   {ad:'Yıllık İzin',            ik:'🏖️', st:false, sayi:''}   // v66: geri bildirim gerekmez, uyuma katılmaz
 };
-var IPA_SIRA=['arac','m8020','sevk','stand','ofis','tahsil'];
+var IPA_SIRA=['arac','m8020','sevk','stand','ofis','tahsil','izin'];
 var IP_NEDENLER=['ST izinli / raporlu','Araç arızası','Acil görev / görevlendirme','Müşteri kapalı / yetkili yok','Hava / trafik','Diğer'];
 var IP_GUNLER=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 var IP_DURUM={ok:'✅ Gerçekleşti', kismen:'🟡 Kısmen', yok:'❌ Gerçekleşmedi', farkli:'🔄 Farklı aktivite'};
@@ -3275,16 +3276,17 @@ function ipKanit(k, tarih, R){
   if(k.akt==='stand'){ var n=R.filter(function(x){ return x.t===tarih; }).reduce(function(s,x){ return s+(x.stant||0); },0); return n>0?{stant:n}:null; }
   return null;
 }
-// Kalemin sonucu: oto | ok | kismen | yok | farkli | bekliyor (süre dolmadı) | bosyok (süre doldu, bildirim yok) | ileri
+// Kalemin sonucu: oto | ok | kismen | yok | farkli | bekliyor (süre dolmadı) | bosyok (süre doldu, bildirim yok) | ileri | izin (yıllık izin günü)
 function ipSonuc(k, pzt, R, simdi){
   var tarih=ipISO(ipGunTarih(pzt,k.gun)), bugun=ipISO(simdi);
   if(ipKanit(k, tarih, R)) return 'oto';
   if(k.gb.d) return k.gb.d;
+  if(k.akt==='izin') return tarih>bugun?'ileri':'izin';   // v66: yıllık izin günü — bildirim beklenmez
   if(tarih>bugun) return 'ileri';
   return simdi<ipGbSon(pzt,k.gun)?'bekliyor':'bosyok';
 }
 function ipPuan(s){ return (s==='oto'||s==='ok')?1:(s==='kismen'?0.5:0); }
-function ipSayilir(s){ return s!=='ileri' && s!=='bekliyor'; }   // uyuma katılan sonuçlar
+function ipSayilir(s){ return s!=='ileri' && s!=='bekliyor' && s!=='izin'; }   // uyuma katılan sonuçlar (izin günleri hariç)   // uyuma katılan sonuçlar
 // ════════ 📅 İŞ PLANIM (v64) — GY haftalık iş planı + günlük geri bildirim ════════
 // Bilgi amaçlıdır (onay yok). Plan en geç haftanın Pazartesi 08:00'ine, her günün geri bildirimi ertesi gün 10:00'a kadar.
 // Her güne bir aktivite (gerekirse sabah + öğleden sonra iki aktivite). Araç Üstü ve 80/20'de ST zorunlu.
@@ -3400,8 +3402,8 @@ var _IPS={kart:'background:#fff;border-radius:12px;padding:12px;margin-bottom:10
 function _ipSonucHtml(s, k){
   var E=_htmlKac, t={oto:'✅ 🔗 Rapor'+(k._kanit&&k._kanit.nokta?' · '+k._kanit.nokta+' nokta':'')+(k._kanit&&k._kanit.stant?' · '+k._kanit.stant+' stant':''),
     ok:'✅ Gerçekleşti', kismen:'🟡 Kısmen', yok:'❌ '+(k.gb.neden||'Gerçekleşmedi'), farkli:'🔄 Yapılan: '+(IPA[k.gb.yapilan]?IPA[k.gb.yapilan].ad:'farklı aktivite'),
-    bekliyor:'⏳ Geri bildirim bekleniyor', bosyok:'⚪ Geri bildirim yok', ileri:''}[s]||'';
-  var r={oto:'#15803D',ok:'#15803D',kismen:'#A16207',yok:'#B91C1C',farkli:'#6D28D9',bekliyor:'#B45309',bosyok:'#64748B',ileri:'#64748B'}[s];
+    bekliyor:'⏳ Geri bildirim bekleniyor', bosyok:'⚪ Geri bildirim yok', izin:'🏖️ Yıllık izin', ileri:''}[s]||'';
+  var r={izin:'#0369A1',oto:'#15803D',ok:'#15803D',kismen:'#A16207',yok:'#B91C1C',farkli:'#6D28D9',bekliyor:'#B45309',bosyok:'#64748B',ileri:'#64748B'}[s];
   return t?'<div style="font-size:12px;font-weight:800;color:'+r+';margin-top:3px;">'+E(t)+(k.gb.sayi?' <span style="font-weight:600;color:#475569;">· '+E(k.gb.sayi)+'</span>':'')+'</div>':'';
 }
 function _ipGbKartHtml(k, son){   // bir kalem için geri bildirim kutusu
@@ -3410,6 +3412,15 @@ function _ipGbKartHtml(k, son){   // bir kalem için geri bildirim kutusu
     +'<div style="font-size:15px;font-weight:800;">'+A.ik+' '+E(A.ad)+(k.sira||_ipGunKalem(k.gun).length>1?' <span style="font-size:11px;color:#64748B;font-weight:600;">('+(k.sira?'öğleden sonra':'sabah')+')</span>':'')+'</div>'
     +(k.st?'<div style="font-size:12px;color:#475569;">ST: '+E(k.st)+'</div>':'');
   if(son==='oto') return h+_ipSonucHtml(son,k)+'</div>';
+  if(k.akt==='izin'){   // v66: izin günü — geri bildirim gerekmez; izin kullanılmadıysa "farklı aktivite" bildirilir
+    if(k.gb.d && !G) h+=_ipSonucHtml(k.gb.d,k);
+    else if(!G) h+='<div style="font-size:12px;background:#E0F2FE;color:#0369A1;border-radius:8px;padding:7px 8px;margin-top:8px;font-weight:700;">🏖️ İzin günü — geri bildirim gerekmez. İyi dinlenmeler!</div>';
+    if(ro) return h+'</div>';
+    if(!G) return h+'<button type="button" onclick="ipGbAc('+k.gun+','+k.sira+',\'farkli\')" style="'+_IPS.btn+'width:100%;margin-top:8px;border:1.5px solid #7C3AED;background:#fff;color:#7C3AED;">🔄 İzni kullanmadım · yaptığım aktiviteyi bildir</button></div>';
+    return h+'<div style="font-size:11px;font-weight:700;color:#475569;margin:8px 0 4px;">Yapılan aktivite *</div><select onchange="IP.gbAcik.yapilan=this.value" style="'+_IPS.sec+'"><option value="">Seçin…</option>'+IPA_SIRA.filter(function(a){ return a!=='izin'; }).map(function(a){ return '<option value="'+a+'"'+(G.yapilan===a?' selected':'')+'>'+IPA[a].ik+' '+IPA[a].ad+'</option>'; }).join('')+'</select>'
+      +'<div style="font-size:11px;font-weight:700;color:#475569;margin:8px 0 4px;">Not (isteğe bağlı)</div><input maxlength="200" value="'+E(G.not)+'" oninput="IP.gbAcik.not=this.value" style="'+_IPS.sec+'">'
+      +'<button type="button" onclick="ipGbKaydet()" style="'+_IPS.btn+'width:100%;margin-top:10px;border:none;background:#16A34A;color:#fff;padding:12px;">Geri bildirimi kaydet</button></div>';
+  }
   if(A.st||k.akt==='stand') h+='<div style="font-size:12px;background:#FFFBEB;color:#92400E;border-radius:8px;padding:7px 8px;margin-top:8px;">'+(k.akt==='stand'?'Bugün saha raporunda "Stant: Var" girilen nokta olursa bu kalem kendiliğinden ✅ olur.':'Bugün '+E(k.st)+' için saha raporu girerseniz bu kalem kendiliğinden ✅ olur.')+' Girmezseniz aşağıdan bildirin.</div>';
   if(k.gb.d && !G) h+=_ipSonucHtml(k.gb.d,k);
   if(ro) return h+'</div>';
@@ -3447,7 +3458,7 @@ function _ipCiz(){
   // Geri bildirim kartları: bugün + süresi dolmamış, bildirimi eksik önceki günler
   P.kalemler.forEach(function(x){ x._kanit=ipKanit(x, ipISO(ipGunTarih(pzt,x.gun)), IP.R); });
   if(gonderildi || P.kalemler.length){
-    var bekl=P.kalemler.filter(function(x){ var t=ipISO(ipGunTarih(pzt,x.gun)); return t===bugun || (t<bugun && simdi<ipGbSon(pzt,x.gun) && !x.gb.d && !x._kanit); })
+    var bekl=P.kalemler.filter(function(x){ var t=ipISO(ipGunTarih(pzt,x.gun)); return t===bugun || (t<bugun && simdi<ipGbSon(pzt,x.gun) && !x.gb.d && !x._kanit && x.akt!=='izin'); })
       .sort(function(a,b){ return a.gun-b.gun || a.sira-b.sira; });
     if(bekl.length){
       var gruplar={}; bekl.forEach(function(x){ (gruplar[x.gun]=gruplar[x.gun]||[]).push(x); });
