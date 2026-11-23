@@ -1278,9 +1278,10 @@ var IPA={   // aktiviteler: ad, ikon, ST zorunlu mu, sayı alanı etiketi
   sevk:   {ad:'Ürün Sevk Desteği',      ik:'📦', st:false, sayi:'Müşteri / koli'},
   stand:  {ad:'Stand Kurulum Desteği',  ik:'🧱', st:false, sayi:'Kurulan stand'},
   ofis:   {ad:'Ofis Çalışması',         ik:'🏢', st:false, sayi:''},
-  tahsil: {ad:'Ödeme/Tahsilat Takibi',  ik:'💰', st:false, sayi:'Müşteri / tutar'}
+  tahsil: {ad:'Ödeme/Tahsilat Takibi',  ik:'💰', st:false, sayi:'Müşteri / tutar'},
+  izin:   {ad:'Yıllık İzin',            ik:'🏖️', st:false, sayi:''}   // v66: geri bildirim gerekmez, uyuma katılmaz
 };
-var IPA_SIRA=['arac','m8020','sevk','stand','ofis','tahsil'];
+var IPA_SIRA=['arac','m8020','sevk','stand','ofis','tahsil','izin'];
 var IP_NEDENLER=['ST izinli / raporlu','Araç arızası','Acil görev / görevlendirme','Müşteri kapalı / yetkili yok','Hava / trafik','Diğer'];
 var IP_GUNLER=['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 var IP_DURUM={ok:'✅ Gerçekleşti', kismen:'🟡 Kısmen', yok:'❌ Gerçekleşmedi', farkli:'🔄 Farklı aktivite'};
@@ -1309,16 +1310,17 @@ function ipKanit(k, tarih, R){
   if(k.akt==='stand'){ var n=R.filter(function(x){ return x.t===tarih; }).reduce(function(s,x){ return s+(x.stant||0); },0); return n>0?{stant:n}:null; }
   return null;
 }
-// Kalemin sonucu: oto | ok | kismen | yok | farkli | bekliyor (süre dolmadı) | bosyok (süre doldu, bildirim yok) | ileri
+// Kalemin sonucu: oto | ok | kismen | yok | farkli | bekliyor (süre dolmadı) | bosyok (süre doldu, bildirim yok) | ileri | izin (yıllık izin günü)
 function ipSonuc(k, pzt, R, simdi){
   var tarih=ipISO(ipGunTarih(pzt,k.gun)), bugun=ipISO(simdi);
   if(ipKanit(k, tarih, R)) return 'oto';
   if(k.gb.d) return k.gb.d;
+  if(k.akt==='izin') return tarih>bugun?'ileri':'izin';   // v66: yıllık izin günü — bildirim beklenmez
   if(tarih>bugun) return 'ileri';
   return simdi<ipGbSon(pzt,k.gun)?'bekliyor':'bosyok';
 }
 function ipPuan(s){ return (s==='oto'||s==='ok')?1:(s==='kismen'?0.5:0); }
-function ipSayilir(s){ return s!=='ileri' && s!=='bekliyor'; }   // uyuma katılan sonuçlar
+function ipSayilir(s){ return s!=='ileri' && s!=='bekliyor' && s!=='izin'; }   // uyuma katılan sonuçlar (izin günleri hariç)   // uyuma katılan sonuçlar
 // ===== 📅 GY İŞ PLANLARI (v64) — yalnız Satış Müdürü =====
 // Kaynak: isPlani/{YYYY-Www}__{GY} (GY formundaki "📅 İş Planım"). Plan bilgi amaçlıdır; onay yok.
 // Uyum: ✅ (rapor/GY) = 1, 🟡 = 0,5, ❌ / 🔄 / ⚪ = 0; geri bildirim süresi (ertesi gün 10:00) dolmamış ve ileri günler hesaba katılmaz.
@@ -1346,8 +1348,25 @@ function isPlanOku(){
     s.docs.forEach(function(d){ var x=d.data()||{}, gy=ipT(x.gy,60); if(!gy) return;
       var gz=ipT(x.gonderim,40); try{ if(x.gonderimSunucu && x.gonderimSunucu.toDate) gz=x.gonderimSunucu.toDate().toISOString(); }catch(e){}   // sunucu saati esas
       V[gy]={gy:gy, durum:x.durum==='gonderildi'?'gonderildi':'taslak', gonderim:gz, kalemler:ipKalemTemiz(x.kalemler)}; });
-    IPD.veri=V; IPD.yuk=false; _isPlanCiz();
+    IPD.veri=V; IPD.yuk=false; _isPlanCiz(); _ipdIzinOku();
   }).catch(function(e){ IPD.yuk=false; IPD.hata=(e&&e.message)||String(e); _isPlanCiz(); });
+}
+// v66: plandaki "Yıllık İzin" günleri İzin Takip kayıtlarıyla karşılaştırılır (GY adı = personel adı, aktif yıllık izin o günü kapsıyor mu)
+var _ipdIzin=null;   // [{ad, bas, bit}] — İzin Takip açıldıysa oradan, değilse bir kez okunur
+function _ipdIzinOku(){
+  if(_ipdIzin || !db) return;
+  var planVar=Object.keys(IPD.veri||{}).some(function(g){ return IPD.veri[g].kalemler.some(function(k){ return k.akt==='izin'; }); });
+  if(!planVar) return;
+  db.collection('izinKayit').where('tur','==','yillik').get().then(function(s){
+    _ipdIzin=s.docs.map(function(d){ var v=d.data()||{}; return {ad:ipT(v.ad,80), bas:ipT(v.bas,10), bit:ipT(v.bit,10), durum:v.durum}; }).filter(function(x){ return x.durum!=='iptal'; });
+    _isPlanCiz();
+  }).catch(function(){ _ipdIzin=[]; });
+}
+function _ipdIzinVar(gy, tarih){   // true / false / null (izin verisi henüz yok)
+  var l=_ipdIzin || ((typeof _izK!=='undefined' && _izK && _izK.length)?_izK.filter(function(x){ return x.tur==='yillik' && x.durum!=='iptal'; }):null);
+  if(!l) return null;
+  var a=ipAnah(gy);
+  return l.some(function(x){ return ipAnah(x.ad)===a && x.bas<=tarih && x.bit>=tarih; });
 }
 function _ipdRaporlar(gy, gunler){   // GY'nin o haftaki saha raporları [{t, st, nokta, stant}]
   var l=[];
@@ -1356,10 +1375,11 @@ function _ipdRaporlar(gy, gunler){   // GY'nin o haftaki saha raporları [{t, st
     Object.keys(st).forEach(function(s,i){ l.push({t:r.tarih, st:s, nokta:i===0?(r.toplamNokta||0):0, stant:i===0?(r.stantNokta||0):0}); }); });
   return l;
 }
-var IPD_RENK={oto:['#DCFCE7','#15803D'], ok:['#DCFCE7','#15803D'], kismen:['#FEF9C3','#A16207'], yok:['#FEE2E2','#B91C1C'], farkli:['#EDE9FE','#6D28D9'], bosyok:['#F1F5F9','#64748B'], bekliyor:['#F1F5F9','#B45309'], ileri:['#FFFFFF','#64748B']};
+var IPD_RENK={oto:['#DCFCE7','#15803D'], ok:['#DCFCE7','#15803D'], kismen:['#FEF9C3','#A16207'], yok:['#FEE2E2','#B91C1C'], farkli:['#EDE9FE','#6D28D9'], bosyok:['#F1F5F9','#64748B'], bekliyor:['#F1F5F9','#B45309'], izin:['#E0F2FE','#0369A1'], ileri:['#FFFFFF','#64748B']};
 function _ipdSonucMetin(s,k){
   return {oto:'✅ 🔗 Rapor'+(k._kanit&&k._kanit.nokta?' · '+k._kanit.nokta+' nokta':'')+(k._kanit&&k._kanit.stant?' · '+k._kanit.stant+' stant':''), ok:'✅ Gerçekleşti', kismen:'🟡 Kısmen',
-    yok:'❌ '+(k.gb.neden||'Gerçekleşmedi'), farkli:'🔄 Yapılan: '+(IPA[k.gb.yapilan]?IPA[k.gb.yapilan].ad:'farklı'), bosyok:'⚪ Geri bildirim yok', bekliyor:'⏳ Bekleniyor', ileri:''}[s]||'';
+    yok:'❌ '+(k.gb.neden||'Gerçekleşmedi'), farkli:'🔄 Yapılan: '+(IPA[k.gb.yapilan]?IPA[k.gb.yapilan].ad:'farklı'), bosyok:'⚪ Geri bildirim yok', bekliyor:'⏳ Bekleniyor', ileri:'',
+    izin:'🏖️ Yıllık izin'+(k._izinKayit===true?' · 🔗 İzin kaydı var':k._izinKayit===false?' · ⚠️ İzin Takip\'te kayıt yok':'')}[s]||'';
 }
 function _isPlanCiz(){
   var alan=document.getElementById('isPlanAlan'); if(!alan || !IPD.acik) return;
@@ -1381,6 +1401,7 @@ function _isPlanCiz(){
     if(P && P.durum==='gonderildi'){ tGon++; if(new Date(P.gonderim)<=son) tZam++; }
     (P?P.kalemler:[]).forEach(function(k){
       k._kanit=ipKanit(k, gunISO[k.gun], R); var s=ipSonuc(k, pzt, R, simdi); k._s=s; o.k.push(k);
+      if(k.akt==='izin') k._izinKayit=_ipdIzinVar(gy, gunISO[k.gun]);
       if(ipSayilir(s)){ o.say++; o.puan+=ipPuan(s); DAG[k.akt].p++; DAG[k.akt].g+=ipPuan(s); }
       if(s==='yok') tYok++; if(s==='farkli') tFark++; if(s==='bosyok') tBos++;
     });
@@ -1422,7 +1443,7 @@ function _isPlanCiz(){
   });
   tb+='</tbody></table></div>'
     +'<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--mid);margin-top:8px;">'
-    +[['#DCFCE7','Gerçekleşti'],['#FEF9C3','Kısmen'],['#FEE2E2','Gerçekleşmedi'],['#EDE9FE','Farklı aktivite'],['#F1F5F9','Geri bildirim yok / bekleniyor']].map(function(x){ return '<span><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+x[0]+';vertical-align:-1px;margin-right:4px;"></i>'+x[1]+'</span>'; }).join('')
+    +[['#DCFCE7','Gerçekleşti'],['#FEF9C3','Kısmen'],['#FEE2E2','Gerçekleşmedi'],['#EDE9FE','Farklı aktivite'],['#E0F2FE','Yıllık izin (uyuma katılmaz)'],['#F1F5F9','Geri bildirim yok / bekleniyor']].map(function(x){ return '<span><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:'+x[0]+';vertical-align:-1px;margin-right:4px;"></i>'+x[1]+'</span>'; }).join('')
     +'<span>🔗 saha raporuyla otomatik onay</span><span>Uyum: ✅ 1 · 🟡 0,5 · diğer 0</span><span>Hücreye tıklayınca ayrıntı açılır</span></div>';
   h+=kart('GY × Gün','👥','#E0E7FF',tb);
   // Seçili hücre ayrıntısı
@@ -2089,7 +2110,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-11-21b';
+var SURUM='2026-11-23a';
 (function(){
   var son=0;
   function bant(){
