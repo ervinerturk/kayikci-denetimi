@@ -2110,7 +2110,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-11-23a';
+var SURUM='2026-11-25a';
 (function(){
   var son=0;
   function bant(){
@@ -2654,12 +2654,15 @@ function izinAktarYaz(){
 function izinOku(){
   var k=_dashKullanici; if(!db || !k) return;
   _izYuk=true; _izHata=''; _izinCiz();
-  var q=function(c){ return k.gy ? db.collection(c).where('gy','==',k.gy).get() : db.collection(c).get(); };
+  // v67: GY kendi ekibine ek olarak kendi personel kaydını ve kendi izinlerini de görür (kayıtta ad = GY adı)
+  var birlestir=function(a,b){ var g=Object.create(null), d=[]; a.docs.concat(b.docs).forEach(function(x){ if(!g[x.id]){ g[x.id]=1; d.push(x); } }); return {docs:d}; };
+  var q=function(c){ return k.gy ? Promise.all([db.collection(c).where('gy','==',k.gy).get(), db.collection(c).where('ad','==',k.gy).get()]).then(function(x){ return birlestir(x[0],x[1]); }) : db.collection(c).get(); };
   Promise.all([q('izinPersonel'), q('izinKayit')]).then(function(l){
     var n=function(x){ return _izSayi(x); };
     _izP=l[0].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, ad:_bkTemiz(v.ad,80)||d.id, gorev:_bkTemiz(v.gorev,30)||'—', gy:_bkTemiz(v.gy,60), giris:/^\d{4}-\d{2}-\d{2}$/.test(v.giris||'')?v.giris:'', yil:Math.round(Number(v.yil)||0), devir:n(v.devir), hak:n(v.hak), kul0:n(v.kul0), not0:_bkTemiz(v.not0,600), aktif:v.aktif!==false, excelAd:_bkTemiz(v.excelAd,80), hakManuel:!!v.hakManuel, hakExcel:_izSayi(v.hakExcel), hakNot:_bkTemiz(v.hakNot,120), elle:!!v.elle, kaynak:_bkTemiz(v.kaynak,120), cikis:/^\d{4}-\d{2}-\d{2}$/.test(v.cikis||'')?v.cikis:'', cikisKalan:_izSayi(v.cikisKalan), gecmis:(Array.isArray(v.gecmis)?v.gecmis:[]).slice(-50).map(function(g){ return {z:_bkTemiz(g&&g.z,30), k:_bkTemiz(g&&g.k,80), i:_bkTemiz(g&&g.i,200)}; })}; });
     _izK=l[1].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, pid:_bkTemiz(v.pid,80), ad:_bkTemiz(v.ad,80), gy:_bkTemiz(v.gy,60), tur:v.tur==='rapor'?'ozel':(IZ_TUR[v.tur]?v.tur:'idari'), _eskiTur:v.tur==='rapor', alt:_bkTemiz(v.alt,20), bas:_bkTemiz(v.bas,10), bit:_bkTemiz(v.bit,10), yarim:!!v.yarim, gun:n(v.gun), yerine:_bkTemiz(v.yerine,80), aciklama:_bkTemiz(v.aciklama,300), durum:v.durum==='iptal'?'iptal':'aktif', giren:_bkTemiz(v.giren,80), zaman:_bkTemiz(v.zaman,30), iptalEden:_bkTemiz(v.iptalEden,80), iptalZaman:_bkTemiz(v.iptalZaman,30)}; })
       .filter(function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x.bas) && /^\d{4}-\d{2}-\d{2}$/.test(x.bit); });
+    if(k.gy){ _izP.forEach(function(p){ if(!p.gy && p.ad===k.gy){ p.gy=k.gy; p._kendi=true; } }); _izK.forEach(function(x){ if(!x.gy && x.ad===k.gy) x.gy=k.gy; }); }   // GY'nin kendi kaydı kendi ekibinin başında
     _izYuk=false; _izHata=''; _bagDeneme.izin=0; _izinCiz(); if(typeof _yoCiz==='function') _yoCiz();
     _izRaporTasi();
   }).catch(function(err){ _izYuk=false; _izHata=(err&&err.message)||String(err); _izinCiz(); if(typeof _yoCiz==='function') _yoCiz(); _bagOto('izin','izinOku',_izHata); });
@@ -2786,12 +2789,12 @@ function _izinCiz(sadeceListe){
   var liste='<div class="iz-row hd"><span>Personel</span><span class="c-kid">Kıdem</span><span class="c-kul">Kullanım</span><span style="text-align:right;">Kalan</span><span class="c-sira">Sıradaki izin</span><span>Durum</span></div>';
   var satir=0;
   gruplar.forEach(function(g){
-    var l=F.filter(function(p){ return (p.gy||'')===g; }).sort(function(a,b){ var o={'Satış Müdürü':0,'GY':1}; return ((o[a.gorev]!=null?o[a.gorev]:2)-(o[b.gorev]!=null?o[b.gorev]:2)) || a.ad.localeCompare(b.ad,'tr'); });
+    var l=F.filter(function(p){ return (p.gy||'')===g; }).sort(function(a,b){ var o={'Satış Müdürü':0,'GY':1}; return ((b._kendi?1:0)-(a._kendi?1:0)) || ((o[a.gorev]!=null?o[a.gorev]:2)-(o[b.gorev]!=null?o[b.gorev]:2)) || a.ad.localeCompare(b.ad,'tr'); });
     if(!l.length) return;
     liste+='<div class="iz-grp" data-iz-grup="'+_kac(g)+'">'+_kac(grupAd(g))+' <span style="font-weight:600;color:var(--soft);">('+l.length+')</span></div>';
     l.forEach(function(p){ var d=D[p.id], pay=d.top>0?Math.max(0,Math.min(100,d.kul/d.top*100)):(d.kul>0?100:0), e=_izEtiket(p,d,bugun), s=sira(p), kr=d.kal<0?'#DC2626':'#0F766E'; satir++;
       liste+='<div class="iz-row'+(_izSec===p.id?' sec':'')+'" data-iz-p="'+_kac(p.id)+'" onclick="izinSec(this.getAttribute(\'data-iz-p\'))">'
-        +'<div class="iz-who">'+_izAv(p)+'<div style="min-width:0;"><div class="nm">'+_kac(p.ad)+'</div><small>'+_kac(p.gorev)+(p.gy?' · '+_kac(p.gy):'')+'</small></div></div>'
+        +'<div class="iz-who">'+_izAv(p)+'<div style="min-width:0;"><div class="nm">'+_kac(p.ad)+(p._kendi?' <span class="iz-pill" style="background:#DBEAFE;color:#1E40AF;font-size:10px;padding:1px 7px;">Siz</span>':'')+'</div><small>'+_kac(p.gorev)+(p.gy?' · '+_kac(p.gy):'')+'</small></div></div>'
         +'<span class="c-kid" style="color:var(--mid);font-size:12px;">'+d.kid.y+' yıl</span>'
         +'<div class="c-kul"><div class="iz-bar"><i style="width:'+pay.toFixed(0)+'%;background:'+(d.kal<0?'#DC2626':'#0D9488')+';"></i></div><small style="color:var(--soft);font-size:10px;">'+_izGunYaz(d.kul)+' / '+_izGunYaz(d.top)+' gün</small></div>'
         +'<span class="iz-kal" data-iz-kalan style="color:'+kr+';">'+_izGunYaz(d.kal)+'</span>'
@@ -2809,7 +2812,7 @@ function _izinCiz(sadeceListe){
     h+='<div class="iz-tk-kay"><div class="iz-tk" style="'+cw+'min-width:'+(190+gs*24)+'px;"><div class="ad hd" style="color:var(--soft);font-size:10px;cursor:default;">Personel</div>';
     for(var g1=1; g1<=gs; g1++){ var ds=ay+'-'+('0'+g1).slice(-2), pz=_izD(ds).getUTCDay()===0, tt=IZ_TATIL[ds]; h+='<div class="gh" title="'+_izTr(ds)+(tt==='d'?' dini bayram':tt==='r'?' resmi tatil':'')+'" style="'+(ds===bugun?'color:#DC2626;':'')+(pz?'background:#F1F5F9;':tt==='d'?'background:#FEE2E2;':tt==='r'?'background:#FEF3C7;':'')+'">'+g1+'</div>'; }
     gruplar.forEach(function(g){
-      var l=F.filter(function(p){ return (p.gy||'')===g; }).sort(function(a,b){ return a.ad.localeCompare(b.ad,'tr'); }); if(!l.length) return;
+      var l=F.filter(function(p){ return (p.gy||'')===g; }).sort(function(a,b){ return ((b._kendi?1:0)-(a._kendi?1:0)) || a.ad.localeCompare(b.ad,'tr'); }); if(!l.length) return;
       h+='<div class="gg">'+_kac(grupAd(g))+'</div>';
       l.forEach(function(p){ var ky=(_izK||[]).filter(function(x){ return x.pid===p.id && x.durum==='aktif' && x.bit>=ilk && x.bas<=son; });
         h+='<div class="ad" data-iz-p="'+_kac(p.id)+'" onclick="izinSec(this.getAttribute(\'data-iz-p\'))">'+_izAv(p)+'<span style="overflow:hidden;text-overflow:ellipsis;">'+_kac(p.ad)+'</span></div>';
