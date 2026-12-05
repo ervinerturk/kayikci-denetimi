@@ -2110,7 +2110,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-11-25a';
+var SURUM='2026-12-05a';
 (function(){
   var son=0;
   function bant(){
@@ -2547,9 +2547,9 @@ function _ciroCiz(){
 // Cumartesi iş günü; Pazar, dini bayramlar ve resmi tatiller (çalışılsa da) yıllık izinden düşülmez (md.56); arife tam iş günü. TC kimlik no hiçbir zaman okunmaz/saklanmaz.
 // Firestore: izinPersonel/{_bkKat(ad)}  ·  izinKayit/{otomatik}  (silme yok: durum 'iptal')
 var _izAcik=false, _izP=null, _izK=null, _izYuk=false, _izHata='', _izAcikP=Object.create(null), _izAy='', _izAra='', _izGY='', _izGorev='', _izAktar=null, _izDurumF='aktif', _izPDuz=null, _izGor='liste', _izChip='tumu', _izSec='', _izOnSec='';
-var IZ_SECIM=[['yillik','Yıllık İzin (Bakiyeden Düşer)','yillik',''],['m_evlilik','Mazeret - Evlilik (3 Gün)','mazeret','evlilik'],['m_olum','Mazeret - Ölüm (3 Gün)','mazeret','olum'],['m_babalik','Mazeret - Babalık (5 Gün)','mazeret','babalik'],['ozel','Özel Durum (Açıklama Girilmez)','ozel',''],['ucretsiz','Ücretsiz İzin','ucretsiz',''],['idari','İdari İzin','idari','']];
+var IZ_SECIM=[['yillik','Yıllık İzin (Bakiyeden Düşer)','yillik',''],['m_evlilik','Mazeret - Evlilik (3 Gün)','mazeret','evlilik'],['m_olum','Mazeret - Ölüm (3 Gün)','mazeret','olum'],['m_babalik','Mazeret - Babalık (5 Gün)','mazeret','babalik'],['ozel','Özel Durum (Açıklama Girilmez)','ozel',''],['ucretsiz','Ücretsiz İzin','ucretsiz',''],['idari','İdari İzin','idari',''],['odul','Ödül İzni (Bakiyeden Düşmez)','odul','']];
 var IZ_GOREVLER=['ST','Yedek Temsilci','GY','Satış Müdürü','Depo / Şoför','Ofis','Diğer'];
-var IZ_TUR={yillik:['Yıllık izin','#3B82F6','#EFF6FF','#1D4ED8'], mazeret:['Mazeret izni','#8B5CF6','#F5F3FF','#6D28D9'], ozel:['Özel durum','#EF4444','#FEF2F2','#B91C1C'], ucretsiz:['Ücretsiz izin','#94A3B8','#F1F5F9','#475569'], idari:['İdari izin','#14B8A6','#F0FDFA','#0F766E']};
+var IZ_TUR={yillik:['Yıllık izin','#3B82F6','#EFF6FF','#1D4ED8'], mazeret:['Mazeret izni','#8B5CF6','#F5F3FF','#6D28D9'], ozel:['Özel durum','#EF4444','#FEF2F2','#B91C1C'], ucretsiz:['Ücretsiz izin','#94A3B8','#F1F5F9','#475569'], idari:['İdari izin','#14B8A6','#F0FDFA','#0F766E'], odul:['Ödül izni','#EC4899','#FDF2F8','#BE185D']};
 var IZ_MAZERET=[['evlilik','Evlilik (3 gün)',3],['olum','Ölüm (3 gün)',3],['babalik','Babalık (5 gün)',5],['diger','Diğer mazeret',0]];
 // Resmi tatiller — md.56: izin süresine rastlayan genel tatil günleri yıllık izinden düşülmez.
 // 'd' = dini bayram (iş yerinde çalışılmıyor), 'r' = resmi/ulusal tatil (iş yerinde çalışılıyor, mesai ücreti). Arifeler tam iş günü (Müdür kararı 01.11.2026).
