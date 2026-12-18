@@ -2048,6 +2048,18 @@ function _aracCiz(sadeceArama){
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;">'
     +kutu(_bkKisa(genel.t),'Araç Stoku (TL)')+kutu(_asPk(genel.p),'Araç Stoku (Pk)')+kutu(dl.length,'ST Aracı')
     +kutu(dl.length?kisa(genel.top/dl.length):'—','Araç Başına Ortalama')+kutu(Object.keys(urunSet).length,'Ürün Çeşidi')+'</div>';
+  // Merkez Depo + Toplam Stok kartları (v67c): YALNIZ Satış Müdürü (Muhasebe/Patron/Operatör/GY görmez); GY/ST filtresi varken gizli
+  if(md && !_dashKullanici.izleyici && !gyF && !stF){
+    var mzVar=false, mz={p:0,t:0}, mzCes=Object.create(null), dgr=[];
+    V.merkez.forEach(function(m){ var s=_asTop(m.u);
+      if(_bkKat(m.ad).indexOf('MERKEZ')<0){ dgr.push(_kac(m.ad)+' ('+_bkPara(s.t)+')'); return; }
+      mzVar=true; mz.p+=s.p; mz.t+=s.t; m.u.forEach(function(z){ if(z.p>0) mzCes[z.k||z.a]=1; }); });
+    var kutuM=function(id,v,l,alt,zemin,renk,altRenk){ return '<div id="'+id+'" style="background:'+zemin+';border-radius:10px;padding:10px;text-align:center;"><b style="display:block;font-size:17px;color:'+renk+';">'+v+'</b><span style="display:block;font-size:10px;color:'+altRenk+';font-weight:700;">'+l+'</span><span style="display:block;font-size:10px;color:'+altRenk+';font-weight:600;margin-top:2px;">'+alt+'</span></div>'; };
+    h+='<div id="asMerkezKpi" style="margin:-4px 0 14px;"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">'
+      +kutuM('asKpiMerkez', mzVar?_bkPara(mz.t):'—', '🏢 Merkez Depo (TL)', mzVar?_asPk(mz.p)+' · '+Object.keys(mzCes).length+' çeşit':'Dosyada Merkez Depo yok', '#FFFBEB','#92400E','#92400E')
+      +kutuM('asKpiToplam', mzVar?_bkPara(genel.t+mz.t):'—', '📦 Toplam Stok (TL)', mzVar?_asPk(genel.p+mz.p)+' · Araç + Merkez Depo':'Merkez Depo olmadan hesaplanmaz', '#1E3A5F','#fff','#DBEAFE')
+      +'</div><div style="font-size:10px;color:var(--mid);margin-top:5px;">🔒 Bu iki kartı yalnız Satış Müdürü görür.'+(dgr.length?' <span id="asKpiDiger" style="color:#B45309;font-weight:700;">⚠️ Temsilciyle eşleşmeyen depo toplama katılmadı: '+dgr.join(', ')+'</span>':'')+'</div></div>';
+  }
   // Grup özeti + grafik
   var grCes=Object.create(null); dl.forEach(function(d){ d.u.forEach(function(z){ if(z.p>0) (grCes[z.g]||(grCes[z.g]=Object.create(null)))[z.k||z.a]=1; }); });
   var cesN=function(g){ return grCes[g]?Object.keys(grCes[g]).length:0; };
@@ -2110,7 +2122,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-12-05a';
+var SURUM='2026-12-18a';
 (function(){
   var son=0;
   function bant(){
