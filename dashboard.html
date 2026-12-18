@@ -296,7 +296,7 @@ table.bk-dar>thead>tr>th:first-child{z-index:4;}
   <!-- ODAK GÖREVİ (nav'daki "🎯 Odak Görevi" ile açılır; ST'ler st.html'den giriş yapar) -->
   <div id="odakAlan" style="display:none;"></div>
 
-  <!-- ARAÇ STOK (nav'daki "🚚 Araç Stok" ile açılır; Merkez Depo yalnız Müdür) -->
+  <!-- ARAÇ STOK (nav'daki "🚚 Araç Stok" ile açılır; Merkez Depo: GY/ST görmez) -->
   <div id="aracAlan" style="display:none;"></div>
 
   <!-- RAPOR TAKİBİ (nav'daki "👁 Rapor Takibi" ile açılır; Müdür: GY + ST, GY: kendi ST'leri) -->
@@ -1838,7 +1838,7 @@ function _yakitCiz(araOdak){
 
 // ===== ARAÇ STOK TAKİBİ =====
 // Kaynak: Octapull "Depo Bakiye Raporu" (sayfa başlıkları: Ürün Grubu | Depo Kodu | Depo Adı | Ürün Kodu | Ürün Adı | Birim Fiyat | Bakiye (PK) | Tutar (PK) …).
-// Her ST'nin aracı bir depo ("ADEM GÜNEY DEPO"). Yükleme: Operatör (ve Müdür). Saklama: aracStok/{GY} + aracStok/_merkez (Merkez Depo + eşleşmeyenler, yalnız Müdür).
+// Her ST'nin aracı bir depo ("ADEM GÜNEY DEPO"). Yükleme: Operatör (ve Müdür). Saklama: aracStok/{GY} + aracStok/_merkez (Merkez Depo + eşleşmeyenler; GY/ST görmez).
 // Görünüm: GY → ST satırları, sütunlar ürün grupları; ölçü filtresi "Stok TL" / "Stok Pk."; ST'ye tıklayınca ürün listesi.
 var _asVeri=null, _asAcik=false, _asYuk=false, _asYuklenecek=null, _asAcikST=Object.create(null), _asOlcu='tl';
 var AS_GRUP_SIRA=['Çekirdek','Kuru Yemiş','Çiğ Kuru Yemiş','Kuru Meyve','Tadımca','Diğer','TEST'];
@@ -1893,6 +1893,20 @@ function aracGrupla(coz){
 }
 function _asTop(u){ var p=0, t=0; (u||[]).forEach(function(x){ p+=x.p; t+=x.t; }); return {p:p, t:t}; }
 
+// Merkez Depo + Toplam Stok kartları (v67c). arac: {p,t} ST araçları toplamı; merkez: aracStok/_merkez depoları. GY ekranında çağrılmaz.
+function _asMerkezKpi(arac, merkez){
+  var mzVar=false, mz={p:0,t:0}, mzCes=Object.create(null), dgr=[];
+  merkez.forEach(function(m){ var s=_asTop(m.u);
+    if(_bkKat(m.ad).indexOf('MERKEZ')<0){ dgr.push(_kac(m.ad)+' ('+_bkPara(s.t)+')'); return; }
+    mzVar=true; mz.p+=s.p; mz.t+=s.t; m.u.forEach(function(z){ if(z.p>0) mzCes[z.k||z.a]=1; }); });
+  var kutuM=function(id,v,l,alt,zemin,renk,altRenk){ return '<div id="'+id+'" style="background:'+zemin+';border-radius:10px;padding:10px;text-align:center;"><b style="display:block;font-size:17px;color:'+renk+';">'+v+'</b><span style="display:block;font-size:10px;color:'+altRenk+';font-weight:700;">'+l+'</span><span style="display:block;font-size:10px;color:'+altRenk+';font-weight:600;margin-top:2px;">'+alt+'</span></div>'; };
+  return '<div id="asMerkezKpi" style="margin:-4px 0 14px;"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">'
+    +kutuM('asKpiMerkez', mzVar?_bkPara(mz.t):'—', '🏢 Merkez Depo (TL)', mzVar?_asPk(mz.p)+' · '+Object.keys(mzCes).length+' çeşit':'Dosyada Merkez Depo yok', '#FFFBEB','#92400E','#92400E')
+    +kutuM('asKpiToplam', mzVar?_bkPara(arac.t+mz.t):'—', '📦 Toplam Stok (TL)', mzVar?_asPk(arac.p+mz.p)+' · Araç + Merkez Depo':'Merkez Depo olmadan hesaplanmaz', '#1E3A5F','#fff','#DBEAFE')
+    +'</div><div style="font-size:10px;color:var(--mid);margin-top:5px;">🔒 Bu iki kartı GY ve ST görmez.'+(dgr.length?' <span id="asKpiDiger" style="color:#B45309;font-weight:700;">⚠️ Temsilciyle eşleşmeyen depo toplama katılmadı: '+dgr.join(', ')+'</span>':'')+'</div></div>';
+}
+function _asDepoTemiz(l){ return (Array.isArray(l)?l:[]).filter(function(d){ return d && typeof d==='object'; }).map(function(d){ return {ad:_bkTemiz(d.ad,80), u:(Array.isArray(d.u)?d.u:[]).map(function(z){ return {k:_bkTemiz(z&&z.k,20), a:_bkTemiz(z&&z.a,100), p:_bkSayi(z&&z.p), t:_bkSayi(z&&z.t)}; })}; }); }
+
 // ── Yükleme ──
 function aracYukleHtml(){
   var bugun=(function(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })();
@@ -1936,7 +1950,7 @@ function aracDosyaOku(file){
       var mz=g.merkez.map(function(d){ var s=_asTop(d.u); return _kac(d.ad)+' ('+_bkPara(s.t)+')'; });
       on.innerHTML='<b>Önizleme</b> (sayfa: '+_kac(coz.sayfa)+')<br>🚚 '+nST+' ST aracı · Toplam <b>'+_bkPara(T)+'</b> · <b>'+_asPk(P)+'</b><br>📦 Ürün grupları: '+coz.gruplar.map(_kac).join(', ')
         +'<br>'+Object.keys(g.gruplar).map(function(k){ return _kac(k)+': '+g.gruplar[k].length+' ST'; }).join(' · ')
-        +(mz.length?'<div style="color:#1E3A5F;margin-top:4px;">🏢 Yalnız Müdür görür: '+mz.join(', ')+'</div>':'')
+        +(mz.length?'<div style="color:#1E3A5F;margin-top:4px;">🏢 GY ve ST görmez: '+mz.join(', ')+'</div>':'')
         +(g.eksik.length?'<div style="color:#B45309;margin-top:4px;">⚠️ Dosyada aracı bulunmayan temsilci: '+g.eksik.map(_kac).join(', ')+'</div>':'');
       if(btn) btn.style.display='block';
     }catch(err){ on.textContent=''; _asHata('⚠️ '+err.message); }
@@ -1966,10 +1980,11 @@ function aracSunucuyaYaz(){
 }
 function aracSonYukleme(){
   var el=document.getElementById('opAracSon'); if(!el || !db) return;
-  Promise.all(Object.keys(YO).map(function(g){ return db.collection('aracStok').doc(g).get().catch(function(){ return null; }); })).then(function(l){
-    var son=null, n=0, t=0;
-    l.forEach(function(d){ var x=d&&d.exists?d.data():null; if(!x) return; if(!son || String(x.yuklendi)>String(son.yuklendi)) son=x; (x.depolar||[]).forEach(function(dp){ n++; t+=_asTop(dp.u).t; }); });
-    el.innerHTML=son ? ('📅 Stok tarihi: <b>'+_bkTarihTr(son.tarih)+'</b><br>⏱ Yüklendi: '+_bkZamanTr(son.yuklendi)+' · '+_kac(_bkTemiz(son.yukleyen,80))+'<br>📄 '+_kac(_bkTemiz(son.dosya,120))+' · '+n+' ST aracı · '+_bkPara(t)) : 'Henüz araç stok raporu yüklenmedi.';
+  var mzOku=db.collection('aracStok').doc('_merkez').get().then(function(d){ return _asDepoTemiz(d&&d.exists?(d.data()||{}).depolar:[]); }).catch(function(){ return null; });
+  Promise.all([mzOku].concat(Object.keys(YO).map(function(g){ return db.collection('aracStok').doc(g).get().catch(function(){ return null; }); }))).then(function(l){
+    var son=null, n=0, t=0, p=0, mzl=l.shift();
+    l.forEach(function(d){ var x=d&&d.exists?d.data():null; if(!x) return; if(!son || String(x.yuklendi)>String(son.yuklendi)) son=x; (x.depolar||[]).forEach(function(dp){ var s=_asTop(dp.u); n++; t+=s.t; p+=s.p; }); });
+    el.innerHTML=son ? ('📅 Stok tarihi: <b>'+_bkTarihTr(son.tarih)+'</b><br>⏱ Yüklendi: '+_bkZamanTr(son.yuklendi)+' · '+_kac(_bkTemiz(son.yukleyen,80))+'<br>📄 '+_kac(_bkTemiz(son.dosya,120))+' · '+n+' ST aracı · '+_bkPara(t)+(mzl?'<div style="margin-top:14px;">'+_asMerkezKpi({p:p,t:t}, mzl)+'</div>':'<div id="asMzYok" style="margin-top:8px;font-size:11px;color:#B45309;">Merkez Depo okunamadı (yetki ya da bağlantı).</div>')) : 'Henüz araç stok raporu yüklenmedi.';
   }).catch(function(e){ el.textContent='Okunamadı: '+(e&&e.message); });
 }
 
@@ -2048,18 +2063,8 @@ function _aracCiz(sadeceArama){
   h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;">'
     +kutu(_bkKisa(genel.t),'Araç Stoku (TL)')+kutu(_asPk(genel.p),'Araç Stoku (Pk)')+kutu(dl.length,'ST Aracı')
     +kutu(dl.length?kisa(genel.top/dl.length):'—','Araç Başına Ortalama')+kutu(Object.keys(urunSet).length,'Ürün Çeşidi')+'</div>';
-  // Merkez Depo + Toplam Stok kartları (v67c): YALNIZ Satış Müdürü (Muhasebe/Patron/Operatör/GY görmez); GY/ST filtresi varken gizli
-  if(md && !_dashKullanici.izleyici && !gyF && !stF){
-    var mzVar=false, mz={p:0,t:0}, mzCes=Object.create(null), dgr=[];
-    V.merkez.forEach(function(m){ var s=_asTop(m.u);
-      if(_bkKat(m.ad).indexOf('MERKEZ')<0){ dgr.push(_kac(m.ad)+' ('+_bkPara(s.t)+')'); return; }
-      mzVar=true; mz.p+=s.p; mz.t+=s.t; m.u.forEach(function(z){ if(z.p>0) mzCes[z.k||z.a]=1; }); });
-    var kutuM=function(id,v,l,alt,zemin,renk,altRenk){ return '<div id="'+id+'" style="background:'+zemin+';border-radius:10px;padding:10px;text-align:center;"><b style="display:block;font-size:17px;color:'+renk+';">'+v+'</b><span style="display:block;font-size:10px;color:'+altRenk+';font-weight:700;">'+l+'</span><span style="display:block;font-size:10px;color:'+altRenk+';font-weight:600;margin-top:2px;">'+alt+'</span></div>'; };
-    h+='<div id="asMerkezKpi" style="margin:-4px 0 14px;"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">'
-      +kutuM('asKpiMerkez', mzVar?_bkPara(mz.t):'—', '🏢 Merkez Depo (TL)', mzVar?_asPk(mz.p)+' · '+Object.keys(mzCes).length+' çeşit':'Dosyada Merkez Depo yok', '#FFFBEB','#92400E','#92400E')
-      +kutuM('asKpiToplam', mzVar?_bkPara(genel.t+mz.t):'—', '📦 Toplam Stok (TL)', mzVar?_asPk(genel.p+mz.p)+' · Araç + Merkez Depo':'Merkez Depo olmadan hesaplanmaz', '#1E3A5F','#fff','#DBEAFE')
-      +'</div><div style="font-size:10px;color:var(--mid);margin-top:5px;">🔒 Bu iki kartı yalnız Satış Müdürü görür.'+(dgr.length?' <span id="asKpiDiger" style="color:#B45309;font-weight:700;">⚠️ Temsilciyle eşleşmeyen depo toplama katılmadı: '+dgr.join(', ')+'</span>':'')+'</div></div>';
-  }
+  // Merkez Depo + Toplam Stok kartları (v67c): Müdür, Muhasebe, Patron (Operatör: yükleme ekranında); GY/ST görmez; filtre varken gizli
+  if(md && !gyF && !stF) h+=_asMerkezKpi(genel, V.merkez);
   // Grup özeti + grafik
   var grCes=Object.create(null); dl.forEach(function(d){ d.u.forEach(function(z){ if(z.p>0) (grCes[z.g]||(grCes[z.g]=Object.create(null)))[z.k||z.a]=1; }); });
   var cesN=function(g){ return grCes[g]?Object.keys(grCes[g]).length:0; };
@@ -2093,10 +2098,10 @@ function _aracCiz(sadeceArama){
     });
   });
   if(gyler.length) tt+='<tr style="background:#1E3A5F;"><td style="color:#fff;font-weight:800;">Genel Toplam</td>'+G.map(function(g){ return '<td class="num" style="color:#fff;font-weight:800;white-space:nowrap;">'+_asDeger(genel.g[g]||0)+'</td>'; }).join('')+'<td class="num" style="color:#fff;font-weight:800;white-space:nowrap;">'+_asDeger(genel.top)+'</td></tr>';
-  // Merkez depo (yalnız Müdür, GY/ST filtresi yokken)
+  // Merkez depo (Müdür + Muhasebe; GY/ST filtresi yokken)
   if(md && !gyF && !stF && V.merkez.length){
     V.merkez.forEach(function(m){ var o=oz(m);
-      tt+='<tr data-merkez="1" style="cursor:pointer;background:#FFFBEB;" onclick="aracSTAcKapa('+i+')"><td style="white-space:nowrap;"><b>🏢 '+_kac(m.ad)+'</b> <span id="asOk'+i+'" style="color:var(--blue);">›</span><div style="font-size:10px;color:#B45309;">Yalnız Müdür görür · genel toplama dahil değil</div></td>'+G.map(function(g){ return hucre(o.g[g]||0); }).join('')+hucre(o.top,true)+'</tr>';
+      tt+='<tr data-merkez="1" style="cursor:pointer;background:#FFFBEB;" onclick="aracSTAcKapa('+i+')"><td style="white-space:nowrap;"><b>🏢 '+_kac(m.ad)+'</b> <span id="asOk'+i+'" style="color:var(--blue);">›</span><div style="font-size:10px;color:#B45309;">GY ve ST görmez · genel toplama dahil değil</div></td>'+G.map(function(g){ return hucre(o.g[g]||0); }).join('')+hucre(o.top,true)+'</tr>';
       tt+='<tr id="asSt'+i+'" data-st="'+_kac('#'+m.ad)+'" style="display:none;"><td colspan="'+(G.length+2)+'" style="padding:0 0 10px;background:var(--bg);">'+urunTablo(m)+'</td></tr>';
       i++;
     });
@@ -2122,7 +2127,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-12-18a';
+var SURUM='2026-12-18b';
 (function(){
   var son=0;
   function bant(){
@@ -3189,7 +3194,7 @@ function yonetimOku(){
   var gyl=Object.keys(YO), al=function(c, b){ return db.collection(c).doc(b).get().then(function(d){ return {b:b, d:(d&&d.exists)?d.data():null}; }); };
   Promise.all([Promise.all(gyl.concat(['_merkez']).map(function(b){ return al('ciro',b); })), Promise.all(gyl.concat(['_eslesmeyen']).map(function(b){ return al('bakiye',b); })), Promise.all(gyl.concat(['_merkez']).map(function(b){ return al('aracStok',b); }))])
   .then(function(L){
-    var V={ciro:{bas:'',bit:'',yuk:'',top:0,syms:0,nst:0,gy:{},grp:{},mus:{}}, bk:{tarih:'',yuk:'',top:0,u21:0,mus:0,mU:0,gy:{},kov:[],kovT:[]}, as:{tarih:'',yuk:'',tl:0,pk:0,arac:0,gy:{},grp:{}}};
+    var V={ciro:{bas:'',bit:'',yuk:'',top:0,syms:0,nst:0,gy:{},grp:{},mus:{}}, bk:{tarih:'',yuk:'',top:0,u21:0,mus:0,mU:0,gy:{},kov:[],kovT:[]}, as:{tarih:'',yuk:'',tl:0,pk:0,arac:0,gy:{},grp:{},mz:[],st:{p:0,t:0}}};
     var gyAd=function(b){ return b==='_merkez'?'Merkez':b==='_eslesmeyen'?'(Tanımsız)':b; };
     V.ciro.tk={}; V.ciro.tum=null;
     L[0].forEach(function(x){ var d=x.d; if(!d || !Array.isArray(d.st)) return; var C=V.ciro;
@@ -3208,6 +3213,7 @@ function yonetimOku(){
         var G=B.gy[g]||(B.gy[g]={t:0,u:0,m:0}); G.t+=t; G.u+=u; G.m++; }); });
     L[2].forEach(function(x){ var d=x.d; if(!d || !Array.isArray(d.depolar)) return; var A=V.as;
       if(String(d.yuklendi||'')>A.yuk){ A.yuk=String(d.yuklendi||''); A.tarih=String(d.tarih||''); }
+      if(x.b==='_merkez') A.mz=_asDepoTemiz(d.depolar); else _asDepoTemiz(d.depolar).forEach(function(q){ var w=_asTop(q.u); A.st.p+=w.p; A.st.t+=w.t; });
       d.depolar.forEach(function(dp){ if(!dp) return; var g=gyAd(x.b), G=A.gy[g]||(A.gy[g]={tl:0,pk:0,n:0}); G.n++; A.arac++;
         (Array.isArray(dp.u)?dp.u:[]).forEach(function(z){ var t=_bkSayi(z&&z.t), p=_bkSayi(z&&z.p), k=_bkTemiz(z&&z.g,40)||'(Grupsuz)'; A.tl+=t; A.pk+=p; G.tl+=t; G.pk+=p; A.grp[k]=(A.grp[k]||0)+t; }); }); });
     _yoVeri=V; _yoYuk=false; _bagDeneme.yon=0; _yoCiz();
@@ -3267,7 +3273,7 @@ function _yoCiz(){
   // Araç stok
   var s='';
   if(!A.arac) s='<div style="color:var(--mid);font-size:13px;">Henüz araç stok raporu yüklenmedi.</div>';
-  else { s+='<div style="font-size:12px;color:var(--mid);margin-bottom:8px;">Rapor tarihi: <b>'+_bkTarihTr(A.tarih)+'</b> · '+A.arac+' depo · '+_asPk(A.pk)+'</div>';
+  else { s+='<div style="font-size:12px;color:var(--mid);margin-bottom:8px;">Rapor tarihi: <b>'+_bkTarihTr(A.tarih)+'</b> · '+A.arac+' depo · '+_asPk(A.pk)+'</div>'+'<div style="margin-top:12px;">'+_asMerkezKpi(A.st, A.mz)+'</div>';
     s+=tablo(['Grup Yöneticisi','Stok TL','Stok Pk','Araç'], gySira(A.gy,function(o){ return o.tl; }).map(function(g){ var o=A.gy[g]; return '<tr><td style="white-space:nowrap;"><b>'+_kac(g)+'</b><div style="margin-top:4px;">'+bar(A.tl?o.tl/A.tl*100:0,'#3B82F6')+'</div></td><td class="num" style="white-space:nowrap;font-weight:700;">'+_bkPara(o.tl)+'</td><td class="num" style="white-space:nowrap;">'+Math.round(o.pk).toLocaleString('tr-TR')+'</td><td class="num">'+o.n+'</td></tr>'; }));
     var al=Object.keys(A.grp).sort(function(a,b){ return A.grp[b]-A.grp[a]; });
     s+='<div style="font-size:12px;font-weight:800;color:var(--mid);margin:12px 0 6px;">Ürün grubu (TL)</div>'+al.map(function(g){ var p=A.tl?A.grp[g]/A.tl*100:0; return '<div style="display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;font-size:12px;margin-bottom:5px;"><span>'+_kac(g)+'</span>'+bar(p,'#60A5FA')+'<b style="white-space:nowrap;font-variant-numeric:tabular-nums;">'+_bkKisa(A.grp[g])+' · %'+Math.round(p)+'</b></div>'; }).join(''); }
