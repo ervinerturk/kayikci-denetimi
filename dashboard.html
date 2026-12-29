@@ -2127,7 +2127,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-12-18b';
+var SURUM='2026-12-29a';
 (function(){
   var son=0;
   function bant(){
@@ -2644,7 +2644,9 @@ function izinDosyaOku(f){
   var rd=new FileReader();
   rd.onload=function(e){
     try{
-      var coz=izinExcelCoz(XLSX.read(e.target.result,{type:'array'})), es=_izEsleyici(), gor=Object.create(null), liste=[];
+      var coz=izinExcelCoz(XLSX.read(e.target.result,{type:'array'})), ay=_izAktifYil();
+      if((_izP||[]).some(function(p){ return p.aktif; }) && coz.yil!==ay) throw new Error('Bu dosya '+coz.yil+' yılına ait; panel '+ay+' yılında. '+(coz.yil<ay?'Eski yıl dosyası bakiyeleri bozar, yüklenemez.':'Yeni yıla geçmek için 🔄 Yıl Devri düğmesini kullanın.'));
+      var es=_izEsleyici(), gor=Object.create(null), liste=[];
       coz.satir.forEach(function(s){ var m=es(s.ad, s.gyx); if(!m) return; var id=_bkKat(m.ad); if(gor[id]) return; gor[id]=1;
         var ky=_izKidem(s.giris, coz.yil+'-12-31').y, ys=_izYasal(_izKidem(s.giris).y);
         var es0=(_izP||[]).filter(function(p){ return p.id===id && p.hakManuel && p.yil===coz.yil; })[0], koru=!!(es0 && es0.hak!==s.hak);
@@ -2674,9 +2676,9 @@ function izinOku(){
   // v67: GY kendi ekibine ek olarak kendi personel kaydını ve kendi izinlerini de görür (kayıtta ad = GY adı)
   var birlestir=function(a,b){ var g=Object.create(null), d=[]; a.docs.concat(b.docs).forEach(function(x){ if(!g[x.id]){ g[x.id]=1; d.push(x); } }); return {docs:d}; };
   var q=function(c){ return k.gy ? Promise.all([db.collection(c).where('gy','==',k.gy).get(), db.collection(c).where('ad','==',k.gy).get()]).then(function(x){ return birlestir(x[0],x[1]); }) : db.collection(c).get(); };
-  Promise.all([q('izinPersonel'), q('izinKayit')]).then(function(l){
+  return Promise.all([q('izinPersonel'), q('izinKayit')]).then(function(l){
     var n=function(x){ return _izSayi(x); };
-    _izP=l[0].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, ad:_bkTemiz(v.ad,80)||d.id, gorev:_bkTemiz(v.gorev,30)||'—', gy:_bkTemiz(v.gy,60), giris:/^\d{4}-\d{2}-\d{2}$/.test(v.giris||'')?v.giris:'', yil:Math.round(Number(v.yil)||0), devir:n(v.devir), hak:n(v.hak), kul0:n(v.kul0), not0:_bkTemiz(v.not0,600), aktif:v.aktif!==false, excelAd:_bkTemiz(v.excelAd,80), hakManuel:!!v.hakManuel, hakExcel:_izSayi(v.hakExcel), hakNot:_bkTemiz(v.hakNot,120), elle:!!v.elle, kaynak:_bkTemiz(v.kaynak,120), cikis:/^\d{4}-\d{2}-\d{2}$/.test(v.cikis||'')?v.cikis:'', cikisKalan:_izSayi(v.cikisKalan), gecmis:(Array.isArray(v.gecmis)?v.gecmis:[]).slice(-50).map(function(g){ return {z:_bkTemiz(g&&g.z,30), k:_bkTemiz(g&&g.k,80), i:_bkTemiz(g&&g.i,200)}; })}; });
+    _izP=l[0].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, ad:_bkTemiz(v.ad,80)||d.id, gorev:_bkTemiz(v.gorev,30)||'—', gy:_bkTemiz(v.gy,60), giris:/^\d{4}-\d{2}-\d{2}$/.test(v.giris||'')?v.giris:'', yil:Math.round(Number(v.yil)||0), devir:n(v.devir), hak:n(v.hak), kul0:n(v.kul0), not0:_bkTemiz(v.not0,600), aktif:v.aktif!==false, excelAd:_bkTemiz(v.excelAd,80), hakManuel:!!v.hakManuel, hakExcel:_izSayi(v.hakExcel), hakNot:_bkTemiz(v.hakNot,120), elle:!!v.elle, kaynak:_bkTemiz(v.kaynak,120), cikis:/^\d{4}-\d{2}-\d{2}$/.test(v.cikis||'')?v.cikis:'', cikisKalan:_izSayi(v.cikisKalan), altSinir:v.altSinir===true, arsiv:_izArsivOku(v.arsiv), gecmis:(Array.isArray(v.gecmis)?v.gecmis:[]).slice(-50).map(function(g){ return {z:_bkTemiz(g&&g.z,30), k:_bkTemiz(g&&g.k,80), i:_bkTemiz(g&&g.i,200)}; })}; });
     _izK=l[1].docs.map(function(d){ var v=d.data()||{}; return {id:d.id, pid:_bkTemiz(v.pid,80), ad:_bkTemiz(v.ad,80), gy:_bkTemiz(v.gy,60), tur:v.tur==='rapor'?'ozel':(IZ_TUR[v.tur]?v.tur:'idari'), _eskiTur:v.tur==='rapor', alt:_bkTemiz(v.alt,20), bas:_bkTemiz(v.bas,10), bit:_bkTemiz(v.bit,10), yarim:!!v.yarim, gun:n(v.gun), yerine:_bkTemiz(v.yerine,80), aciklama:_bkTemiz(v.aciklama,300), durum:v.durum==='iptal'?'iptal':'aktif', giren:_bkTemiz(v.giren,80), zaman:_bkTemiz(v.zaman,30), iptalEden:_bkTemiz(v.iptalEden,80), iptalZaman:_bkTemiz(v.iptalZaman,30)}; })
       .filter(function(x){ return /^\d{4}-\d{2}-\d{2}$/.test(x.bas) && /^\d{4}-\d{2}-\d{2}$/.test(x.bit); });
     if(k.gy){ _izP.forEach(function(p){ if(!p.gy && p.ad===k.gy){ p.gy=k.gy; p._kendi=true; } }); _izK.forEach(function(x){ if(!x.gy && x.ad===k.gy) x.gy=k.gy; }); }   // GY'nin kendi kaydı kendi ekibinin başında
@@ -2702,12 +2704,25 @@ function _izRaporTasi(){
     .catch(function(err){ _izTasiyor=false; console.warn('İzin türü taşıma:', err && err.message); try{ _dashTost('⚠️ Eski izin kayıtları taşınamadı ('+((err&&err.message)||err)+'). Firestore kuralları v65 yayınlandı mı?'); }catch(e){} });
 }
 // ── Hesap ──
-function _izDurum(p){   // bakiye
-  var y=String(p.yil||''), ky=(_izK||[]).filter(function(x){ return x.pid===p.id && x.durum==='aktif'; });
-  var panelYillik=0; ky.forEach(function(x){ if(x.tur==='yillik' && x.bas.slice(0,4)===y) panelYillik+=x.gun; });
-  var kul=p.kul0+panelYillik, top=p.devir+p.hak, kid=_izKidem(p.giris);
+// v68: 2027'den itibaren yıllık hak, işe giriş yıl dönümünde kazanılır (Müdür kararı 29.12.2026). O güne kadar yalnız devreden gün kullanılabilir.
+var IZ_YD_BAS=2027;
+function _izHakTarih(p){ return (p.yil>=IZ_YD_BAS && p.giris)?p.yil+'-'+p.giris.slice(5):''; }
+function _izKidemYil(p, gun){   // hakkı belirleyen dolmuş yıl
+  if(!p.giris) return 0;
+  if(p.yil>=IZ_YD_BAS) return Math.max(0, p.yil-(+p.giris.slice(0,4)));
+  var son=p.yil?p.yil+'-12-31':'', g=gun||_izBugun(); return _izKidem(p.giris, son && g>son?son:g).y;
+}
+function _izYasalP(p, gun){ var n=_izKidemYil(p,gun), y=_izYasal(n); return (p.altSinir && n>=1)?Math.max(y,20):y; }
+function _izAktifYil(){ var y=0; (_izP||[]).forEach(function(p){ if(p.aktif && p.yil>y) y=p.yil; }); return y||+_izBugun().slice(0,4); }
+function _izDurum(p, ek, gun){   // bakiye · ek: denenen izin {bas,gun} · gun: hesap günü (yoksa bugün)
+  var y=String(p.yil||''), g=gun||_izBugun(), ky=(_izK||[]).filter(function(x){ return x.pid===p.id && x.durum==='aktif'; });
+  var ht=_izHakTarih(p), kaz=!ht || g>=ht, once=0, sonra=0;
+  var say=function(x){ if(x.bas.slice(0,4)!==y) return; if(!kaz && x.bas>=ht) sonra+=x.gun; else once+=x.gun; };
+  ky.forEach(function(x){ if(x.tur==='yillik') say(x); }); if(ek) say(ek);
+  var top=p.devir+(kaz?p.hak:0), kalSon=p.devir+p.hak-p.kul0-once-sonra, kal=kaz?kalSon:Math.min(p.devir-p.kul0-once, kalSon), kid=_izKidem(p.giris);
+  // hak kazanılmadan önce: yıl dönümünden sonraki planlı izinler gelecek haktan karşılanır; yetmezse bugünkü kalandan ayrılır
   var son=ky.filter(function(x){ return x.bas<=_izBugun(); }).sort(function(a,b){ return a.bas<b.bas?1:-1; })[0]||null;
-  return {kul:kul, top:top, kal:top-kul, kid:kid, yasal:_izYasal(kid.y), son:son, kayit:ky};
+  return {kul:top-kal, top:top, kal:kal, kid:kid, yasal:_izYasalP(p,g), son:son, kayit:ky, hakT:ht, kaz:kaz, hakE:kaz?p.hak:0, kalSon:kalSon, planli:sonra};
 }
 function _izIzinde(gun){ return (_izK||[]).filter(function(x){ return x.durum==='aktif' && x.bas<=gun && x.bit>=gun && _izCalisma(gun); }); }
 function _izFiltre(ayrilan){
@@ -2777,13 +2792,14 @@ function _izEtiket(p, d, bugun){
   return ['Aktif','#F1F5F9','#475569'];
 }
 function _izYildonum(p, bugun){ if(!p.giris) return null; var y=_izKidem(p.giris).y, t=(+bugun.slice(0,4))+'-'+p.giris.slice(5); if(t<=bugun) t=(+bugun.slice(0,4)+1)+'-'+p.giris.slice(5);
-  return (t<=_izEkle(bugun,30) && _izYasal(y+1)!==_izYasal(y))?{t:t, eski:_izYasal(y), yeni:_izYasal(y+1)}:null; }
+  var h=function(n){ var v=_izYasal(n); return (p.altSinir && n>=1)?Math.max(v,20):v; };
+  return (t<=_izEkle(bugun,30) && h(y+1)!==h(y))?{t:t, eski:h(y), yeni:h(y+1)}:null; }
 function _izinCiz(sadeceListe){
   var alan=document.getElementById('izinAlan'); if(!alan || !_izAcik) return;
   _izCss();
   var R=_izRol(), bugun=_izBugun(), on14=_izEkle(bugun,14);
   var ust=function(ic){ return '<div class="iz-kart">'+ic+'</div>'; };
-  var btns=R.yaz?'<button type="button" class="iz-btn" id="izAktarAc" onclick="izinModalAc(\'aktar\')" title="Mevcut izin Excel dosyasını içeri aktar">⬆ Excel\'den Aktar</button><button type="button" class="iz-btn" id="izPEkle" onclick="izinPersonelAc(\'\')">👤 Personel Ekle</button><button type="button" class="iz-btn" id="izExcelBtn" onclick="izinExcelIndir()">⬇ Excel</button><button type="button" class="iz-btn" id="izYedekBtn" onclick="izinYedekIndir()" title="Tüm izin verisinin yedeği (JSON)">💾 Yedek</button><button type="button" class="iz-btn p" id="izGirBtn" onclick="izinModalAc(\'gir\')">＋ İzin Gir</button>'
+  var btns=R.yaz?'<button type="button" class="iz-btn" id="izAktarAc" onclick="izinModalAc(\'aktar\')" title="Mevcut izin Excel dosyasını içeri aktar">⬆ Excel\'den Aktar</button><button type="button" class="iz-btn" id="izPEkle" onclick="izinPersonelAc(\'\')">👤 Personel Ekle</button><button type="button" class="iz-btn" id="izExcelBtn" onclick="izinExcelIndir()">⬇ Excel</button><button type="button" class="iz-btn" id="izYedekBtn" onclick="izinYedekIndir()" title="Tüm izin verisinin yedeği (JSON)">💾 Yedek</button>'+_izDevirBtn()+'<button type="button" class="iz-btn p" id="izGirBtn" onclick="izinModalAc(\'gir\')">＋ İzin Gir</button>'
     :'<span class="iz-pill" style="background:#F1F5F9;color:#475569;font-size:11px;padding:4px 10px;">Salt okunur</span>';
   var bas='<div class="iz-bas"><span class="tt">🏖 İzin Takip'+(R.gy?' — '+_kac(R.gy)+' ekibi':'')+'</span>'+btns+'</div>';
   if(_izHata){ alan.innerHTML=ust(bas+'<div style="padding:16px;">'+_hataHtml('İzin verisi',_izHata,'izinOku')+'</div>'); return; }
@@ -2818,7 +2834,7 @@ function _izinCiz(sadeceListe){
         +'<span class="c-sira">'+(s?'<span class="iz-pill" style="background:'+IZ_TUR[s.tur][2]+';color:'+IZ_TUR[s.tur][3]+';">'+_kac(IZ_TUR[s.tur][0].replace(' izni',''))+' '+_izKisa(s.bas)+(s.bit!==s.bas?'–'+_izKisa(s.bit):'')+'</span>':'<span style="color:#CBD5E1;">—</span>')+'</span>'
         +'<span><span class="iz-pill" data-iz-durum style="background:'+e[1]+';color:'+e[2]+';">'+_kac(e[0])+'</span></span></div>'; }); });
   if(!satir) liste+='<div style="padding:18px;text-align:center;color:var(--mid);font-size:13px;">Bu filtrede personel yok.</div>';
-  liste='<div id="izListe">'+liste+'</div><div style="font-size:11px;color:var(--soft);padding:8px 14px 12px;">Kalan = Devir + Yıllık hak − Kullanılan (Excel\'e işlenmiş + panelde girilen yıllık izinler). Satıra dokununca personel kartı açılır.</div>';
+  liste='<div id="izListe">'+liste+'</div><div style="font-size:11px;color:var(--soft);padding:8px 14px 12px;">Kalan = Devir + Yıllık hak − Kullanılan (Excel\'e işlenmiş + panelde girilen yıllık izinler).'+(_izAktifYil()>=IZ_YD_BAS?' Yıllık hak, işe giriş yıl dönümünde eklenir; o güne kadar yalnız devreden gün görünür.':'')+' Satıra dokununca personel kartı açılır.</div>';
   // ── Takvim (zaman çizelgesi) ──
   var takvim=function(){
     var ay=_izAy||bugun.slice(0,7), yy=+ay.slice(0,4), mm=+ay.slice(5,7), gs=new Date(Date.UTC(yy,mm,0)).getUTCDate(), ilk=ay+'-01', son=ay+'-'+('0'+gs).slice(-2);
@@ -2885,9 +2901,10 @@ function _izDrawerHtml(){
     +'<div style="display:flex;align-items:flex-start;gap:10px;">'+_izAv(p,1)+'<div style="flex:1;min-width:0;"><div style="font-size:17px;font-weight:800;">'+_kac(p.ad)+'</div><div style="font-size:12px;color:var(--soft);">'+_kac(p.gorev)+(p.gy?' · '+_kac(p.gy):'')+'</div><div style="font-size:11px;color:var(--soft);margin-top:2px;">İşe giriş '+_izTr(p.giris)+' · '+d.kid.y+' yıl '+d.kid.m+' ay</div></div>'
     +'<span class="iz-pill" style="background:'+e[1]+';color:'+e[2]+';">'+_kac(e[0])+'</span><button type="button" id="izDrKapat" onclick="izinSecKapa()" style="border:none;background:none;font-size:20px;color:var(--soft);cursor:pointer;line-height:1;">✕</button></div>';
   if(!p.aktif) h+='<div style="font-size:12px;background:#FEF2F2;color:#991B1B;border-radius:10px;padding:8px 10px;margin-top:10px;">🚪 Ayrıldı: <b>'+_izTr(p.cikis)+'</b> · çıkıştaki kalan izin: <b>'+_izGunYaz(p.cikisKalan)+' gün</b> (ücret hesabı için)</div>';
-  h+='<div class="iz-kv"><div><span>Kalan</span><b style="color:'+(d.kal<0?'#DC2626':'#0F766E')+';">'+_izGunYaz(d.kal)+'</b></div><div><span>Kullanılan</span><b>'+_izGunYaz(d.kul)+'</b></div><div><span>'+(p.yil||'')+' hak</span><b>'+_izGunYaz(p.hak)+'</b></div><div><span>'+((p.yil||1)-1)+' devir</span><b>'+_izGunYaz(p.devir)+'</b></div></div>'
+  h+='<div class="iz-kv"><div><span>Kalan</span><b style="color:'+(d.kal<0?'#DC2626':'#0F766E')+';">'+_izGunYaz(d.kal)+'</b></div><div><span>Kullanılan</span><b>'+_izGunYaz(d.kul)+'</b></div><div><span>'+(p.yil||'')+' hak</span><b>'+_izGunYaz(d.hakE)+'</b></div><div><span>'+((p.yil||1)-1)+' devir</span><b>'+_izGunYaz(p.devir)+'</b></div></div>'
     +'<div class="iz-bar" style="height:8px;"><i style="width:'+pay.toFixed(0)+'%;background:'+(d.kal<0?'#DC2626':'#0D9488')+';"></i></div><div style="font-size:11px;color:var(--soft);margin-top:4px;">Toplam '+_izGunYaz(d.top)+' günün %'+Math.round(pay)+'\'i kullanıldı · Excel\'e işlenmiş '+_izGunYaz(p.kul0)+' · panelde '+_izGunYaz(d.kul-p.kul0)+'</div>';
-  if(p.hak && d.yasal && p.hak!==d.yasal) h+='<div style="display:flex;align-items:center;gap:8px;background:#FFF7ED;color:#9A3412;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:12px;"><span style="flex:1;">⚠️ '+d.kid.y+'. yıl: yıllık hak <b>'+_izGunYaz(p.hak)+'</b>, mevzuata göre <b>'+d.yasal+'</b> gün.</span>'+(R.yaz?'<button type="button" class="iz-btn p" data-iz-duzelt="'+_kac(p.id)+'" onclick="izinHakDuzelt(this.getAttribute(\'data-iz-duzelt\'))">Düzelt</button>':'')+'</div>';
+  if(!d.kaz && p.hak) h+='<div id="izHakBilgi" style="background:#EFF6FF;color:#1E40AF;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:12px;line-height:1.5;">📅 <b>'+_izTr(d.hakT)+'</b> tarihinde <b>'+_izGunYaz(p.hak)+' gün</b> hak kazanacak ('+_izKidemYil(p)+'. yıl dolunca).'+(d.planli?' Bu tarihten sonrası için planlı: '+_izGunYaz(d.planli)+' gün.':'')+' O gün kalan: <b>'+_izGunYaz(d.kalSon)+' gün</b>.</div>';
+  if(p.hak && d.yasal && p.hak!==d.yasal) h+='<div style="display:flex;align-items:center;gap:8px;background:#FFF7ED;color:#9A3412;border-radius:10px;padding:8px 10px;margin-top:10px;font-size:12px;"><span style="flex:1;">⚠️ '+_izKidemYil(p)+'. yıl: yıllık hak <b>'+_izGunYaz(p.hak)+'</b>, mevzuata göre <b>'+d.yasal+'</b> gün.</span>'+(R.yaz?'<button type="button" class="iz-btn p" data-iz-duzelt="'+_kac(p.id)+'" onclick="izinHakDuzelt(this.getAttribute(\'data-iz-duzelt\'))">Düzelt</button>':'')+'</div>';
   if(p.hakManuel) h+='<div style="font-size:11px;color:#0F766E;margin-top:8px;">🔒 Hak panelde düzeltildi: '+_kac(p.hakNot)+'</div>';
   if(R.yaz) h+='<div style="display:flex;gap:6px;margin:12px 0 4px;flex-wrap:wrap;">'+(p.aktif?'<button type="button" class="iz-btn p" data-iz-gir="'+_kac(p.id)+'" onclick="izinModalAc(\'gir\',this.getAttribute(\'data-iz-gir\'))" style="flex:1;">＋ İzin Gir</button>':'')
     +'<button type="button" class="iz-btn m" data-iz-duzenle="'+_kac(p.id)+'" onclick="izinPersonelAc(this.getAttribute(\'data-iz-duzenle\'))">✏️ Düzenle'+(p.aktif?' / Ayrıldı':'')+'</button>'
@@ -2902,6 +2919,7 @@ function _izDrawerHtml(){
       +(!ip?'<button type="button" class="iz-btn" data-iz-form="'+_kac(x.id)+'" onclick="izinFormYazdir(this.getAttribute(\'data-iz-form\'))" title="İzin formu yazdır">🖨</button>':'')
       +(R.yaz && !ip?'<button type="button" class="iz-btn k" data-iz-iptal="'+_kac(x.id)+'" onclick="izinIptal(this.getAttribute(\'data-iz-iptal\'))">İptal</button>':'')+'</div></div>'; });
   if(p.not0) h+='<div style="font-size:11px;color:var(--mid);background:var(--bg);border-radius:10px;padding:8px 10px;margin-top:10px;"><b>'+(p.yil||'')+' Excel kaydı ('+_izGunYaz(p.kul0)+' gün):</b> '+_kac(p.not0)+'</div>';
+  Object.keys(p.arsiv).sort().reverse().forEach(function(y){ var a=p.arsiv[y]; h+='<details data-iz-arsiv="'+y+'" style="font-size:11px;color:var(--mid);margin-top:10px;"><summary style="cursor:pointer;font-weight:700;">📁 '+y+' yılı arşivi — kalan '+_izGunYaz(a.kal)+' gün</summary><div style="padding:4px 0;">Devir '+_izGunYaz(a.devir)+' + Hak '+_izGunYaz(a.hak)+' − Kullanılan '+_izGunYaz(a.kul)+' = <b>'+_izGunYaz(a.kal)+' gün</b></div>'+(a.not0?'<div>Excel kaydı: '+_kac(a.not0)+'</div>':'')+'</details>'; });
   if(p.gecmis.length) h+='<details style="font-size:11px;color:var(--mid);margin-top:10px;"><summary style="cursor:pointer;font-weight:700;">🕘 Personel değişiklik kaydı ('+p.gecmis.length+')</summary>'+p.gecmis.slice().reverse().map(function(g){ return '<div style="padding:2px 0;">'+_kac(_bkZamanTr(g.z))+' · '+_kac(g.k.split('@')[0])+' — '+_kac(g.i)+'</div>'; }).join('')+'</details>';
   return h+'</div>';
 }
@@ -2916,7 +2934,7 @@ function izinFormYazdir(kid){
     +sat('Adı Soyadı',e(p.ad))+sat('Görevi / Ekibi',e(p.gorev||'')+(p.gy?' / '+e(p.gy):''))+sat('İşe Giriş Tarihi',_izTr(p.giris))
     +sat('İzin Türü',e(tur))+sat('İzin Başlangıcı',_izTr(x.bas)+' '+IZ_GUNLER[_izD(x.bas).getUTCDay()])+sat('İzin Bitişi',_izTr(x.bit)+' '+IZ_GUNLER[_izD(x.bit).getUTCDay()]+(x.yarim?' (yarım gün)':''))
     +sat('İşe Dönüş Tarihi',_izTr(_izDonus(x.bit))+' '+IZ_GUNLER[_izD(_izDonus(x.bit)).getUTCDay()])+sat('İzin Süresi','<b>'+_izGunYaz(x.gun)+' iş günü</b> (Pazar, dini bayram ve resmi tatiller hariç)')
-    +(x.tur==='yillik' && d?sat('Yıllık İzin Durumu ('+(p.yil||'')+', güncel)','Devir '+_izGunYaz(p.devir)+' + Hak '+_izGunYaz(p.hak)+' = '+_izGunYaz(d.top)+' gün · Kullanılan '+_izGunYaz(d.kul)+' · <b>Kalan '+_izGunYaz(d.kal)+' gün</b>'):'')
+    +(x.tur==='yillik' && d?sat('Yıllık İzin Durumu ('+(p.yil||'')+', güncel)','Devir '+_izGunYaz(p.devir)+' + Hak '+_izGunYaz(d.hakE)+' = '+_izGunYaz(d.top)+' gün · Kullanılan '+_izGunYaz(d.kul)+' · <b>Kalan '+_izGunYaz(d.kal)+' gün</b>'+(!d.kaz && p.hak?'<br>'+_izTr(d.hakT)+' tarihinde '+_izGunYaz(p.hak)+' gün hak kazanacak':'')):'')
     +(x.yerine?sat('Yerine Bakacak',e(x.yerine)):'')+(x.aciklama && x.tur!=='ozel'?sat('Açıklama',e(x.aciklama)):'')
     +'</table><p>Yukarıda belirtilen tarihler arasında izin kullanmak istiyorum.</p>'
     +'<div class="imz"><div>Personel<br><br>'+e(p.ad)+'</div><div>Grup Yöneticisi<br><br>'+e(p.gy||'')+'</div><div>Satış Müdürü<br><br>Onay</div></div>'
@@ -2930,14 +2948,15 @@ function izinYedekIndir(){
   var kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'';
   var veri={tur:'Kayikci Izin Takip yedegi', olusturma:new Date().toISOString(), olusturan:kim, personel:_izP||[], izinKayitlari:_izK||[]};
   try{ var b=new Blob([JSON.stringify(veri,null,1)],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='Izin_Yedek_'+_izBugun()+'.json'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000); }
-  catch(err){ alert('Yedek alınamadı: '+((err&&err.message)||err)); }
+  catch(err){ alert('Yedek alınamadı: '+((err&&err.message)||err)); return false; }
 }
 function izinIptal(id){
   if(!db || !_izRol().yaz) return;
   var x=(_izK||[]).filter(function(k){ return k.id===id; })[0]; if(!x) return;
-  if(!confirm(x.ad+' · '+_izTr(x.bas)+(x.bit!==x.bas?' – '+_izTr(x.bit):'')+' iznini iptal etmek istiyor musunuz? (Kayıt silinmez, "İptal" olarak kalır.)')) return;
+  if(!confirm(x.ad+' · '+_izTr(x.bas)+(x.bit!==x.bas?' – '+_izTr(x.bit):'')+' iznini iptal etmek istiyor musunuz? (Kayıt silinmez, "İptal" olarak kalır.)'+(_izArsivKaydi(x.pid,x)?'\n\n'+x.bas.slice(0,4)+' yılı devredildi: '+_izGunYaz(x.gun)+' gün, personelin devir bakiyesine geri eklenecek.':''))) return;
   var kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'';
-  db.collection('izinKayit').doc(id).set({durum:'iptal', iptalEden:kim, iptalZaman:new Date().toISOString()}, {merge:true}).then(function(){ izinOku(); })
+  var bt=db.batch(); bt.set(db.collection('izinKayit').doc(id), {durum:'iptal', iptalEden:kim, iptalZaman:new Date().toISOString()}, {merge:true}); _izArsivDuzelt(bt, x.pid, x, x.gun);
+  bt.commit().then(function(){ izinOku(); })
     .catch(function(err){ alert('İptal edilemedi: '+((err&&err.message)||err)); });
 }
 // ── Modal: izin girişi / Excel aktarım ──
@@ -2946,8 +2965,9 @@ function izinModalAc(t, pid){ _izModalTur=t; _izOnSec=pid||''; if(t==='aktar') _
 function izinModalKapa(){ var m=document.getElementById('izModal'); if(m) m.style.display='none'; _izModalTur=''; }
 function _izinModalCiz(){
   var m=document.getElementById('izModal'); if(!m || !_izModalTur) return;
-  var kutu=function(ic){ return '<div style="background:#fff;border-radius:16px;width:100%;max-width:'+(_izModalTur==='aktar'?'760':'540')+'px;padding:18px;box-sizing:border-box;">'+ic+'<div id="izModalHata" style="display:none;background:#FEF2F2;color:#B91C1C;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:10px;"></div></div>'; };
+  var kutu=function(ic){ return '<div style="background:#fff;border-radius:16px;width:100%;max-width:'+(_izModalTur==='aktar' || _izModalTur==='devir'?'760':'540')+'px;padding:18px;box-sizing:border-box;">'+ic+'<div id="izModalHata" style="display:none;background:#FEF2F2;color:#B91C1C;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:10px;"></div></div>'; };
   var bs='border:none;border-radius:9px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;';
+  if(_izModalTur==='devir'){ m.innerHTML=kutu(_izDevirHtml()); return; }
   if(_izModalTur==='personel'){ m.innerHTML=kutu(_izPersonelHtml()); izinPersonelHesap(); izinPersonelAdKontrol(); return; }
   if(_izModalTur==='aktar'){
     var A=_izAktar, h='<h3 style="font-size:15px;margin:0 0 6px;">⬆ Excel\'den Aktar</h3><p style="font-size:12px;color:#4A5568;margin:0 0 12px;line-height:1.5;">Mevcut <b>izin takip Excel</b> dosyanızı seçin. En güncel yıl sayfası okunur (ör. "2026 İZİNLER GK"). Alınan sütunlar: Grup Yöneticisi, Adı, Giriş Trh, Devir, Yıllık İzin, Kullanılan İzin, Açıklama. <b>TC kimlik no okunmaz.</b> Aynı personel tekrar yüklenirse güncellenir; panelde girilen izinler korunur.</p>';
@@ -3017,7 +3037,7 @@ function izinFormHesap(turDegisti){
     if(dus.length) h+=' <span style="color:var(--soft);">('+dus.slice(0,6).join(', ')+(dus.length>6?'…':'')+' sayılmadı)</span>';
     h+=' · İşe dönüş: <b id="izfDonus" style="color:#0F766E;">'+_izTr(_izDonus(F.bit))+' '+IZ_GUNLER[_izD(_izDonus(F.bit)).getUTCDay()]+'</b>';
     if(F.p){ var d=_izDurum(F.p);
-      if(F.tur==='yillik') h+='<br>Kalan yıllık izin: '+_izGunYaz(d.kal)+' → <b id="izfKalan" style="color:'+(d.kal-F.gun<0?'var(--red)':'#0F766E')+';">'+_izGunYaz(d.kal-F.gun)+' gün</b>'+(d.kal-F.gun<0?' <span style="color:var(--red);font-weight:700;">(eksiye düşüyor)</span>':'');
+      if(F.tur==='yillik') h+=_izFormBakiye(F,d);
       else h+='<br>'+_kac(IZ_TUR[F.tur][0])+' yıllık izin bakiyesinden düşmez (kalan '+_izGunYaz(d.kal)+' gün).';
       var cak=d.kayit.filter(function(x){ return x.bas<=F.bit && x.bit>=F.bas; });
       if(cak.length) u+='<div id="izfCakisma" style="background:#FEF2F2;border:2px solid #DC2626;color:#991B1B;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:13px;line-height:1.5;"><b>⛔ MÜKERRER KAYIT</b><br>'+_kac(F.p.ad)+' için bu tarihlerde zaten izin girilmiş:'+cak.map(function(x){ return '<br>• <b>'+_izTr(x.bas)+(x.bit!==x.bas?' – '+_izTr(x.bit):'')+'</b> · '+_kac(IZ_TUR[x.tur][0])+' · '+_izGunYaz(x.gun)+' gün · giren: '+_kac(x.giren.split('@')[0])+' ('+_kac(_bkZamanTr(x.zaman))+')'; }).join('')+'<br>Aynı tarihlere ikinci izin girilemez. Değiştirmek için önce mevcut kaydı iptal edin.</div>';
@@ -3040,18 +3060,20 @@ function izinKaydet(){
   var ex=_izExcelCakisma(F.p, F.bas, F.bit);
   if(ex.length && !confirm('⚠️ OLASI MÜKERRER\n\n'+F.p.ad+' için bu tarihler Excel\'den aktarılan izinlerde de görünüyor:\n'+ex.join(' + ')+'\n\nExcel\'e işlenmiş izin bakiyeden zaten düşülmüş durumda. Yine de kaydedilsin mi?')) return;
   if(!db) return;
-  var d0=_izDurum(F.p), ozet=F.p.ad+'\n'+(IZ_SECIM.filter(function(x){ return x[2]===F.tur && x[3]===F.alt; })[0]||[0,IZ_TUR[F.tur][0]])[1]+'\n'+_izTr(F.bas)+(F.bit!==F.bas?' – '+_izTr(F.bit):'')+(F.yarim?' (yarım gün)':'')+' · '+_izGunYaz(F.gun)+' iş günü\nİşe dönüş: '+_izTr(_izDonus(F.bit))+(F.tur==='yillik'?'\nKalan yıllık izin: '+_izGunYaz(d0.kal)+' → '+_izGunYaz(d0.kal-F.gun)+' gün':'')+(F.yerine?'\nYerine: '+F.yerine:'');
+  var d0=_izDurum(F.p), ozet=F.p.ad+'\n'+(IZ_SECIM.filter(function(x){ return x[2]===F.tur && x[3]===F.alt; })[0]||[0,IZ_TUR[F.tur][0]])[1]+'\n'+_izTr(F.bas)+(F.bit!==F.bas?' – '+_izTr(F.bit):'')+(F.yarim?' (yarım gün)':'')+' · '+_izGunYaz(F.gun)+' iş günü\nİşe dönüş: '+_izTr(_izDonus(F.bit))+(F.tur==='yillik'?'\n'+_izFormBakiye(F,d0).replace(/<[^>]+>/g,''):'')+(F.yerine?'\nYerine: '+F.yerine:'');
   if(!confirm('İzin kaydı onayı\n\n'+ozet+'\n\nKaydedilsin mi?')) return;
   var kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'', id=F.bas.replace(/-/g,'')+'_'+F.p.id.slice(0,30)+'_'+Date.now().toString(36);
   btn.disabled=true; btn.textContent='⏳ Kaydediliyor...';
-  db.collection('izinKayit').doc(id).set({pid:F.p.id, ad:F.p.ad, gy:F.p.gy, tur:F.tur, alt:F.alt, bas:F.bas, bit:F.bit, yarim:F.yarim, gun:F.gun, yerine:F.yerine, aciklama:F.aciklama, durum:'aktif', giren:kim, zaman:new Date().toISOString()})
+  var bt=db.batch(); bt.set(db.collection('izinKayit').doc(id), {pid:F.p.id, ad:F.p.ad, gy:F.p.gy, tur:F.tur, alt:F.alt, bas:F.bas, bit:F.bit, yarim:F.yarim, gun:F.gun, yerine:F.yerine, aciklama:F.aciklama, durum:'aktif', giren:kim, zaman:new Date().toISOString()})
+  if(F.tur==='yillik') _izArsivDuzelt(bt, F.p.id, F, -F.gun);
+  bt.commit()
     .then(function(){ izinModalKapa(); _izSec=F.p.id; izinOku(); })
     .catch(function(err){ btn.disabled=false; btn.textContent='💾 Kaydet'; dur('Kaydedilemedi: '+((err&&err.message)||err)); });
 }
 function izinExcelIndir(){
   if(typeof XLSX==='undefined' || !XLSX.utils){ alert('Excel kütüphanesi yüklenemedi.'); return; }
   var P=_izFiltre(_izChip==='ayrilan'), PM=Object.create(null); (_izP||[]).forEach(function(p){ PM[p.id]=p; });
-  var s1=P.map(function(p){ var d=_izDurum(p); return {'Personel':p.ad, 'Görev':p.gorev, 'Grup Yöneticisi':p.gy||'', 'İşe Giriş':_izTr(p.giris), 'Kıdem':d.kid.y+' yıl '+d.kid.m+' ay', 'Devir':p.devir, 'Yıllık Hak':p.hak, 'Mevzuata Göre Hak':d.yasal, 'Toplam':d.top, 'Excel\'e İşlenmiş':p.kul0, 'Panelde Girilen (Yıllık)':d.kul-p.kul0, 'Kullanılan':d.kul, 'Kalan':d.kal, 'Durum':p.aktif?'Çalışıyor':'Ayrıldı', 'Çıkış':p.cikis?_izTr(p.cikis):'', 'Excel Açıklama':p.not0||''}; });
+  var s1=P.map(function(p){ var d=_izDurum(p); return {'Personel':p.ad, 'Görev':p.gorev, 'Grup Yöneticisi':p.gy||'', 'İşe Giriş':_izTr(p.giris), 'Kıdem':d.kid.y+' yıl '+d.kid.m+' ay', 'Devir':p.devir, 'Yıllık Hak':d.hakE, 'Yıl Dönümünde Kazanacağı Hak':d.kaz?'':p.hak, 'Hak Ediş Tarihi':d.hakT?_izTr(d.hakT):'', 'Mevzuata Göre Hak':d.yasal, 'Toplam':d.top, 'Excel\'e İşlenmiş':p.kul0, 'Panelde Girilen (Yıllık)':d.kul-p.kul0, 'Kullanılan':d.kul, 'Kalan':d.kal, 'Durum':p.aktif?'Çalışıyor':'Ayrıldı', 'Çıkış':p.cikis?_izTr(p.cikis):'', 'Excel Açıklama':p.not0||''}; });
   var fid=Object.create(null); P.forEach(function(p){ fid[p.id]=1; });
   var s2=(_izK||[]).filter(function(x){ return fid[x.pid]; }).sort(function(a,b){ return a.bas<b.bas?-1:1; }).map(function(x){ return {'Personel':x.ad, 'Grup Yöneticisi':x.gy||'', 'Tür':IZ_TUR[x.tur][0], 'Başlangıç':_izTr(x.bas), 'Bitiş':_izTr(x.bit), 'Gün':x.gun, 'Yerine':x.yerine, 'Açıklama':x.aciklama, 'Durum':x.durum==='iptal'?'İptal':'Aktif', 'Giren':x.giren, 'Kayıt Zamanı':_bkZamanTr(x.zaman)}; });
   var wb=XLSX.utils.book_new();
@@ -3063,10 +3085,97 @@ function izinHakDuzelt(id){
   if(!db || !_izRol().yaz) return;
   var p=(_izP||[]).filter(function(x){ return x.id===id; })[0]; if(!p) return; var d=_izDurum(p), y=d.yasal;
   if(!y || y===p.hak) return;
-  if(!confirm(p.ad+' — '+d.kid.y+'. yıl\n'+(p.yil||'')+' yıllık izin hakkı '+_izGunYaz(p.hak)+' → '+y+' gün olarak düzeltilsin mi?\nKalan izin '+_izGunYaz(d.kal)+' → '+_izGunYaz(d.kal+y-p.hak)+' gün olur.')) return;
+  if(!confirm(p.ad+' — '+_izKidemYil(p)+'. yıl\n'+(p.yil||'')+' yıllık izin hakkı '+_izGunYaz(p.hak)+' → '+y+' gün olarak düzeltilsin mi?\nKalan izin '+_izGunYaz(d.kal)+' → '+_izGunYaz(_izDurum(Object.assign({},p,{hak:y})).kal)+' gün olur.')) return;
   var kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'';
-  db.collection('izinPersonel').doc(id).set({hak:y, hakManuel:true, hakExcel:p.hakExcel||p.hak, hakNot:'Excel '+_izGunYaz(p.hakExcel||p.hak)+' → mevzuata göre '+y+' ('+d.kid.y+'. yıl)', hakDuzelten:kim, hakZaman:new Date().toISOString()}, {merge:true})
+  db.collection('izinPersonel').doc(id).set({hak:y, hakManuel:true, hakExcel:p.hakExcel||p.hak, hakNot:(p.hakExcel?'Excel '+_izGunYaz(p.hakExcel):_izGunYaz(p.hak))+' → mevzuata göre '+y+' ('+_izKidemYil(p)+'. yıl)', hakDuzelten:kim, hakZaman:new Date().toISOString()}, {merge:true})
     .then(function(){ izinOku(); }).catch(function(err){ alert('Düzeltilemedi: '+((err&&err.message)||err)); });
+}
+
+// ── v68: Yıl devri (yalnız Satış Müdürü) ──
+function _izArsivOku(a){ var o=Object.create(null); if(a && typeof a==='object') Object.keys(a).forEach(function(y){ var v=a[y]; if(!/^\d{4}$/.test(y) || !v || v.geri) return; o[y]={devir:_izSayi(v.devir), hak:_izSayi(v.hak), kul0:_izSayi(v.kul0), kul:_izSayi(v.kul), kal:_izSayi(v.kal), not0:_bkTemiz(v.not0,600), hakManuel:!!v.hakManuel, hakNot:_bkTemiz(v.hakNot,120), hakExcel:_izSayi(v.hakExcel)}; }); return o; }
+function _izArsivKaydi(pid, x){   // izin, devredilmiş (arşivdeki) bir yıla mı ait?
+  var p=(_izP||[]).filter(function(q){ return q.id===pid; })[0], y=x.bas.slice(0,4);
+  return (p && (x.tur||'yillik')==='yillik' && +y<p.yil && p.arsiv[y])?p:null;
+}
+function _izArsivDuzelt(bt, pid, x, fark){   // devirden sonra girilen/iptal edilen eski yıl izni devir bakiyesine yansır
+  var p=_izArsivKaydi(pid,x); if(!p) return;
+  var y=x.bas.slice(0,4), inc=function(n){ return firebase.firestore.FieldValue.increment(n); }, ar={}; ar[y]={kul:inc(-fark), kal:inc(fark)};
+  bt.set(db.collection('izinPersonel').doc(pid), {devir:inc(fark), arsiv:ar, gecmis:_izGecmisEkle(p, y+' izni devirden sonra '+(fark<0?'girildi':'iptal edildi')+' ('+_izKisa(x.bas)+'): devir '+_izGunYaz(p.devir)+' → '+_izGunYaz(p.devir+fark))}, {merge:true});
+}
+function _izFormBakiye(F, d){   // izin formundaki bakiye satırı (yıllık izin)
+  var y=+F.bas.slice(0,4), p=F.p, ok=function(a,b){ return _izGunYaz(a)+' → <b id="izfKalan" style="color:'+(b<0?'var(--red)':'#0F766E')+';">'+_izGunYaz(b)+' gün</b>'+(b<0?' <span style="color:var(--red);font-weight:700;">(eksiye düşüyor)</span>':''); };
+  if(p.yil && y>p.yil) return '<br>📅 Bu izin <b>'+y+'</b> bakiyesinden düşer; yıl devri yapılınca bakiyeye yansır. Bugünkü kalan ('+p.yil+'): '+_izGunYaz(d.kal)+' gün.';
+  if(p.yil && y<p.yil) return p.arsiv[y]?'<br>'+y+' yılı devredildi; bu izin devir bakiyesinden düşer. Kalan yıllık izin: '+ok(d.kal,d.kal-F.gun):'<br>⚠️ '+y+' yılına ait izin bugünkü bakiyeyi değiştirmez.';
+  var s=_izDurum(p,F);
+  if(!d.kaz && F.bas>=d.hakT) return '<br>'+_izTr(d.hakT)+' tarihinde kazanacağı '+_izGunYaz(p.hak)+' günle kalan: '+ok(d.kalSon,s.kalSon);
+  return '<br>Kalan yıllık izin: '+ok(d.kal,s.kal)+(!d.kaz && s.kal<0 && p.hak?' <span style="color:#C2410C;">Avans izin: '+_izGunYaz(p.hak)+' günlük hakkını '+_izTr(d.hakT)+' tarihinde kazanacak.</span>':'');
+}
+var _izDv=null;
+function _izDevirHedef(){ var a=(_izP||[]).filter(function(p){ return p.aktif && p.yil; }), mx=_izAktifYil(); return a.some(function(p){ return p.yil===mx-1; })?mx:mx+1; }
+function _izDevirBtn(){
+  var k=_dashKullanici||{}; if(!_izRol().md || k.onizleme || !_izP || !_izP.length) return '';
+  var h=_izDevirHedef(), b=_izBugun(); if(b<(h-1)+'-12-15' && !_izDevirGeriVar()) return '';
+  return '<button type="button" class="iz-btn m" id="izDevirBtn" onclick="izinDevirAc()" title="Kalan izinleri yeni yıla devret">🔄 Yıl Devri</button>';
+}
+function _izDevirGeriVar(){ var y=_izAktifYil(); return _izBugun()<=y+'-01-31' && (_izP||[]).some(function(p){ return p.aktif && p.yil===y && p.arsiv[y-1]; }); }
+function _izDevirListe(){
+  var h=_izDevirHedef(), l=[], atla=[];
+  (_izP||[]).forEach(function(p){ if(!p.aktif || p.yil===h) return; if(p.yil!==h-1){ atla.push(p); return; }
+    var d=_izDurum(p,null,(h-1)+'-12-31'), t={yil:h, giris:p.giris, altSinir:p.altSinir}, hak=p.giris?_izYasalP(t):p.hak, not=[];
+    if(d.kal<0) not.push(['Eksi bakiye','#FEF2F2','#B91C1C']);
+    if(!p.giris) not.push(['İşe giriş tarihi yok','#FEF2F2','#B91C1C']);
+    if(p.giris && p.hak!==d.yasal) not.push([(h-1)+' hakkı '+_izGunYaz(p.hak)+', mevzuat '+d.yasal,'#FFF7ED','#C2410C']);
+    if(p.hak && hak!==p.hak) not.push(['Hak '+_izGunYaz(p.hak)+'→'+hak,'#EFF6FF','#1D4ED8']); if(!p.hak && hak) not.push(['İlk hak','#EFF6FF','#1D4ED8']);
+    l.push({p:p, d:d, kal:d.kal, hak:hak, tarih:_izHakTarih(t), not:not}); });
+  l.sort(function(a,b){ return (a.p.gy||'~').localeCompare(b.p.gy||'~','tr') || a.p.ad.localeCompare(b.p.ad,'tr'); });
+  return {hedef:h, l:l, atla:atla};
+}
+function izinDevirAc(){ _izDv={yedek:false}; izinOku().then(function(){ if(_izHata){ alert('Veri okunamadı: '+_izHata); return; } izinModalAc('devir'); }); }
+function _izDevirHtml(){
+  var V=_izDevirListe(), h=V.hedef, e=h-1, bs='border:none;border-radius:9px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;', erken=_izBugun()<h+'-01-01', top=0, eksi=0, fark=0;
+  if(_izDv && _izDv.tamam) return '<div id="izDevirTamam" style="background:#F0FDF4;color:#166534;border-radius:10px;padding:12px;font-size:13px;font-weight:700;">✅ '+_kac(_izDv.tamam)+'</div><div style="display:flex;justify-content:flex-end;margin-top:12px;"><button type="button" onclick="izinModalKapa()" style="'+bs+'background:#0D9488;color:#fff;">Tamam</button></div>';
+  V.l.forEach(function(x){ top+=x.kal; if(x.kal<0) eksi++; if(x.p.giris && x.p.hak!==x.d.yasal) fark++; });
+  var o='<h3 style="font-size:15px;margin:0 0 6px;">🔄 Yıl Devri: '+e+' → '+h+'</h3><p style="font-size:12px;color:#4A5568;margin:0 0 10px;line-height:1.5;">'+e+' kalanı '+h+' yılına devreder. Eksi bakiye eksi olarak geçer ve '+h+' hakkından düşülür. '+h+' hakkı, herkesin <b>işe giriş yıl dönümünde</b> kendiliğinden eklenir.</p>';
+  if(V.l.length){
+    o+='<div id="izDevirOzet" style="background:#F0FDFA;border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:10px;"><b>'+V.l.length+'</b> personel · toplam devir <b>'+_izGunYaz(top)+'</b> gün · eksi bakiye <b>'+eksi+'</b> kişi</div>';
+    if(fark) o+='<div id="izDevirFark" style="background:#FFF7ED;color:#9A3412;border-radius:10px;padding:8px 12px;font-size:12px;margin-bottom:10px;">⚠️ '+fark+' kişinin '+e+' hakkı mevzuattan farklı. Devirden önce personel kartından düzeltin; aksi halde fark '+h+' yılına taşınır.</div>';
+    o+='<div style="max-height:46vh;overflow:auto;border:1px solid var(--border);border-radius:10px;"><table id="izDevirTablo" style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr>'+['Personel',e+' kalan',h+' hakkı','Hak ediş','O gün toplam'].map(function(t,i){ return '<th style="position:sticky;top:0;background:#F8FAFC;padding:7px 8px;text-align:'+(i?'right':'left')+';font-size:11px;">'+t+'</th>'; }).join('')+'</tr></thead><tbody>'
+      +V.l.map(function(x){ var td='padding:6px 8px;border-top:1px solid #F1F5F9;text-align:right;white-space:nowrap;'; return '<tr data-iz-dv="'+_kac(x.p.id)+'"><td style="'+td+'text-align:left;white-space:normal;"><b>'+_kac(x.p.ad)+'</b>'+(x.not.length?'<div>'+x.not.map(function(n){ return '<span class="iz-pill" style="background:'+n[1]+';color:'+n[2]+';margin:2px 4px 0 0;">'+_kac(n[0])+'</span>'; }).join('')+'</div>':'')+'</td><td style="'+td+'font-weight:800;color:'+(x.kal<0?'#DC2626':'#0F766E')+';">'+_izGunYaz(x.kal)+'</td><td style="'+td+'">'+(x.hak||'—')+'</td><td style="'+td+'">'+(x.hak && x.tarih?_izKisa(x.tarih):'—')+'</td><td style="'+td+'">'+_izGunYaz(x.kal+x.hak)+'</td></tr>'; }).join('')+'</tbody></table></div>'
+      +'<div style="font-size:11px;color:var(--soft);margin-top:6px;">"O gün toplam", '+h+' içinde girilmiş izinler düşülmeden hesaplanır.</div>';
+  }
+  if(V.atla.length) o+='<div style="font-size:12px;color:#B91C1C;margin-top:8px;">Devre alınmayacak (yıl bilgisi uyumsuz): '+V.atla.map(function(p){ return _kac(p.ad)+' ('+(p.yil||'yok')+')'; }).join(', ')+'</div>';
+  if(erken) o+='<div id="izDevirErken" style="background:#EFF6FF;color:#1E40AF;border-radius:10px;padding:8px 12px;font-size:12px;margin-top:10px;">👁 Bu bir önizleme. Devir 01.01.'+h+' tarihinden itibaren yapılabilir.</div>';
+  o+='<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;">'+(_izDevirGeriVar()?'<button type="button" id="izDevirGeri" onclick="izinDevirGeri()" style="'+bs+'background:#FEF2F2;color:#B91C1C;margin-right:auto;">↩ '+(_izAktifYil()-1)+' → '+_izAktifYil()+' devrini geri al</button>':'')
+    +'<button type="button" onclick="izinModalKapa()" style="'+bs+'background:#F1F5F9;color:#334155;">Kapat</button>';
+  if(V.l.length){ var kap=erken || !_izDv || !_izDv.yedek;
+    o+='<button type="button" id="izDevirYedek" onclick="izinDevirYedek()" style="'+bs+'background:#EFF6FF;color:#1D4ED8;">'+(_izDv&&_izDv.yedek?'✅ Yedek indirildi':'1 · 💾 Yedeği indir')+'</button><button type="button" id="izDevirOnay" onclick="izinDevirYap()"'+(kap?' disabled':'')+' style="'+bs+'background:#0D9488;color:#fff;'+(kap?'opacity:.45;cursor:not-allowed;':'')+'">2 · '+h+' yılına devret</button>'; }
+  return o+'</div>';
+}
+function izinDevirYedek(){ if(izinYedekIndir()!==false){ _izDv.yedek=true; _izinModalCiz(); } }
+function _izDevirHata(t){ var x=document.getElementById('izModalHata'); if(x){ x.textContent=t; x.style.display='block'; } }
+function _izDevirIz(){ var V=_izDevirListe(); return JSON.stringify([V.hedef, V.l.map(function(x){ return [x.p.id,x.kal,x.hak]; })]); }
+function izinDevirYap(){
+  var k=_dashKullanici||{}; if(!db || !_izRol().md || k.onizleme || !_izDv || !_izDv.yedek) return;
+  var V=_izDevirListe(), h=V.hedef, once=_izDevirIz(); if(!V.l.length || _izBugun()<h+'-01-01') return;
+  if(!confirm(V.l.length+' personelin izinleri '+(h-1)+' → '+h+' yılına devredilsin mi?')) return;
+  var btn=document.getElementById('izDevirOnay'); if(btn){ btn.disabled=true; btn.textContent='⏳ Devrediliyor...'; }
+  izinOku().then(function(){   // başka biri bu arada kayıt girmiş olabilir
+    if(_izHata) throw new Error(_izHata);
+    if(_izDevirIz()!==once){ _izDv.yedek=false; _izinModalCiz(); _izDevirHata('Bu arada izin verisi değişti. Liste yenilendi; kontrol edip yedeği yeniden indirin.'); return; }
+    var bt=db.batch(), kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'', z=new Date().toISOString(); V=_izDevirListe();
+    V.l.forEach(function(x){ var p=x.p, ar={}; ar[h-1]={devir:p.devir, hak:p.hak, kul0:p.kul0, kul:x.d.kul, kal:x.kal, not0:p.not0, hakManuel:p.hakManuel, hakNot:p.hakNot, hakExcel:p.hakExcel, zaman:z, eden:kim, geri:false};
+      bt.set(db.collection('izinPersonel').doc(p.id), {yil:h, devir:x.kal, hak:x.hak, kul0:0, not0:'', hakManuel:false, hakNot:'', hakExcel:0, arsiv:ar, guncel:z, guncelleyen:kim, gecmis:_izGecmisEkle(p, 'Yıl devri '+(h-1)+' → '+h+': devir '+_izGunYaz(x.kal)+', '+h+' hakkı '+x.hak+(x.hak && x.tarih?' ('+_izTr(x.tarih)+')':''))}, {merge:true}); });
+    return bt.commit().then(function(){ _izDv={tamam:V.l.length+' personel '+h+' yılına devredildi. '+(h-1)+' bilgileri personel kartındaki arşivde.'}; return izinOku(); }).then(function(){ _izinModalCiz(); });
+  }).catch(function(err){ _izinModalCiz(); _izDevirHata('Devir yapılamadı, hiçbir kayıt değişmedi: '+((err&&err.message)||err)); });
+}
+function izinDevirGeri(){
+  var k=_dashKullanici||{}; if(!db || !_izRol().md || k.onizleme || !_izDevirGeriVar()) return;
+  if(!confirm('Yıl devri geri alınsın mı?\n\nBakiyeler devirden önceki değerlere döner. Girilen izin kayıtları silinmez. Devirden sonra elle yapılan devir/hak düzeltmeleri kaybolur.')) return;
+  izinOku().then(function(){ if(_izHata) throw new Error(_izHata);
+    var y=_izAktifYil(), e=y-1, l=(_izP||[]).filter(function(p){ return p.aktif && p.yil===y && p.arsiv[e]; }), bt=db.batch(), kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'', z=new Date().toISOString();
+    l.forEach(function(p){ var a=p.arsiv[e], ar={}; ar[e]={geri:true}; bt.set(db.collection('izinPersonel').doc(p.id), {yil:e, devir:a.devir, hak:a.hak, kul0:a.kul0, not0:a.not0, hakManuel:a.hakManuel, hakNot:a.hakNot, hakExcel:a.hakExcel, arsiv:ar, guncel:z, guncelleyen:kim, gecmis:_izGecmisEkle(p, 'Yıl devri geri alındı ('+y+' → '+e+')')}, {merge:true}); });
+    return bt.commit().then(function(){ _izDv={tamam:l.length+' personelin devri geri alındı; panel '+e+' yılında.'}; return izinOku(); }).then(function(){ _izinModalCiz(); });
+  }).catch(function(err){ _izDevirHata('Geri alınamadı: '+((err&&err.message)||err)); });
 }
 
 // ── Personel ekle / düzenle / ayrıldı (Müdür + Operatör) ──
@@ -3078,7 +3187,7 @@ function _izPersonelHtml(){
   var id=_izPDuz&&_izPDuz.id, p=id?(_izP||[]).filter(function(x){ return x.id===id; })[0]:null;
   var fs='border:1.5px solid var(--border);border-radius:9px;padding:9px 10px;font-size:14px;font-family:inherit;width:100%;box-sizing:border-box;background:#fff;', lb='font-size:11px;font-weight:700;color:var(--mid);display:flex;flex-direction:column;gap:4px;';
   var bs='border:none;border-radius:9px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit;';
-  var yil=(_izP&&_izP[0]&&_izP[0].yil)||+_izBugun().slice(0,4);
+  var yil=(p&&p.yil)||_izAktifYil();
   var gor=(p&&IZ_GOREVLER.indexOf(p.gorev)<0)?IZ_GOREVLER.concat([p.gorev]):IZ_GOREVLER;
   var h='<h3 style="font-size:15px;margin:0 0 4px;">'+(p?'✏️ Personeli düzenle':'👤 Personel Ekle')+'</h3><div style="font-size:12px;color:var(--soft);margin-bottom:12px;">'+(p?_kac(p.ad)+(p.aktif?'':' · <b style="color:var(--red);">Ayrıldı '+_izTr(p.cikis)+'</b>'):'Yeni personelin kıdemi ve yıllık izin hakkı işe giriş tarihinden hesaplanır.')+'</div>'
     +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">'
@@ -3089,27 +3198,29 @@ function _izPersonelHtml(){
     +'<label style="'+lb+'">'+(yil-1)+' devir (gün)<input type="number" step="0.5" id="izpDevir" value="'+(p?p.devir:0)+'" onchange="izinPersonelHesap()" style="'+fs+'"></label>'
     +'<label style="'+lb+'">'+yil+' yıllık hak (gün)<input type="number" step="0.5" min="0" id="izpHak" value="'+(p?p.hak:0)+'" onchange="izinPersonelHesap()" style="'+fs+'"></label>'
     +'<label style="'+lb+'">Panel öncesi kullanılan (gün)<input type="number" step="0.5" min="0" id="izpKul" value="'+(p?p.kul0:0)+'" onchange="izinPersonelHesap()" style="'+fs+'"></label></div>'
+    +'<label style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--mid);margin-top:10px;cursor:pointer;"><input type="checkbox" id="izpAlt"'+(p&&p.altSinir?' checked':'')+' onchange="izinPersonelHesap(false,true)" style="margin-top:2px;"><span><b>Yasal alt sınır: en az 20 gün</b><br>İK bildirirse işaretleyin. Neden ya da doğum tarihi yazmayın.</span></label>'
     +'<div id="izpHesap" style="background:#F0FDFA;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:12px;line-height:1.7;"></div>';
   if(p && p.aktif) h+='<div style="border:1.5px dashed #FCA5A5;border-radius:12px;padding:10px 12px;margin-top:12px;"><div style="font-size:12px;font-weight:800;color:#991B1B;margin-bottom:6px;">🚪 İşten ayrıldı</div><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;"><label style="'+lb+'flex:1;min-width:160px;">Çıkış tarihi<input type="date" id="izpCikis" value="'+_izBugun()+'" style="'+fs+'"></label><button type="button" id="izpAyrildi" onclick="izinPersonelAyrildi()" style="'+bs+'background:#FEF2F2;color:#B91C1C;">Ayrıldı olarak işaretle</button></div><div style="font-size:11px;color:var(--soft);margin-top:6px;">Kayıt silinmez: çalışanlar listesinden çıkar, "Ayrılanlar"da kalan izin günüyle saklanır. Gerekirse geri alınabilir.</div></div>';
   h+='<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;"><button type="button" onclick="izinModalKapa()" style="'+bs+'background:#F1F5F9;color:#334155;">Vazgeç</button><button type="button" id="izpKaydet" onclick="izinPersonelKaydet()" style="'+bs+'background:#0D9488;color:#fff;">💾 '+(p?'Kaydet':'Personeli ekle')+'</button></div>'
     +'<div style="font-size:11px;color:var(--soft);margin-top:8px;">Not: Ekip değişikliği yalnız İzin Takip\'i günceller. Satış ekranlarında (Ciro, Bakiye, Araç, Odak, ST girişi) ekip listesinin de güncellenmesi için Satış Müdürü\'ne bildirin.</div>';
   return h;
 }
-function izinPersonelHesap(girisDegisti){
+function izinPersonelHesap(girisDegisti, altDegisti){
   var e=function(i){ return document.getElementById(i); }; if(!e('izpHesap')) return;
-  var g=e('izpGiris').value, k=_izKidem(g), ys=g?_izYasal(k.y):0, yeni=!(_izPDuz&&_izPDuz.id);
-  if(girisDegisti && yeni && g) e('izpHak').value=ys;
-  var dev=_izSayi(e('izpDevir').value), hak=_izSayi(e('izpHak').value), kul=_izSayi(e('izpKul').value);
-  var p=_izPDuz&&_izPDuz.id?(_izP||[]).filter(function(x){ return x.id===_izPDuz.id; })[0]:null, panel=p?(_izDurum(p).kul-p.kul0):0;
-  e('izpHesap').innerHTML=(g?'Kıdem: <b>'+k.y+' yıl '+k.m+' ay</b> · mevzuata göre yıllık hak: <b>'+(ys||'henüz yok (1 yıl dolmadı)')+'</b>'+(hak!==ys && ys?' <span style="color:#C2410C;font-weight:700;">(girilen '+_izGunYaz(hak)+')</span>':'')+'<br>':'İşe giriş tarihini girin.<br>')
-    +'Toplam: '+_izGunYaz(dev+hak)+' · Kullanılan: '+_izGunYaz(kul+panel)+(panel?' (panelde '+_izGunYaz(panel)+')':'')+' · <b>Kalan: <span id="izpKalan">'+_izGunYaz(dev+hak-kul-panel)+'</span> gün</b>';
+  var p=_izPDuz&&_izPDuz.id?(_izP||[]).filter(function(x){ return x.id===_izPDuz.id; })[0]:null, g=e('izpGiris').value, k=_izKidem(g), yeni=!(_izPDuz&&_izPDuz.id);
+  var t={id:p?p.id:'', yil:(p&&p.yil)||_izAktifYil(), giris:g, altSinir:e('izpAlt').checked}, ys=g?_izYasalP(t):0;
+  if(((girisDegisti && yeni) || altDegisti) && g) e('izpHak').value=ys;
+  t.devir=_izSayi(e('izpDevir').value); t.hak=_izSayi(e('izpHak').value); t.kul0=_izSayi(e('izpKul').value);
+  var d=_izDurum(t), panel=d.kul-t.kul0;
+  e('izpHesap').innerHTML=(g?'Kıdem: <b>'+k.y+' yıl '+k.m+' ay</b> · mevzuata göre '+t.yil+' hakkı: <b>'+(ys||'henüz yok (1 yıl dolmadı)')+'</b>'+(t.hak!==ys && ys?' <span style="color:#C2410C;font-weight:700;">(girilen '+_izGunYaz(t.hak)+')</span>':'')+(!d.kaz && t.hak?'<br>📅 '+_izTr(d.hakT)+' tarihinde kazanır; o güne kadar bakiyeye eklenmez.':'')+'<br>':'İşe giriş tarihini girin.<br>')
+    +'Toplam: '+_izGunYaz(d.top)+' · Kullanılan: '+_izGunYaz(d.kul)+(panel?' (panelde '+_izGunYaz(panel)+')':'')+' · <b>Kalan: <span id="izpKalan">'+_izGunYaz(d.kal)+'</span> gün</b>';
 }
 function _izGecmisEkle(p, metin){ var kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||''; return ((p&&p.gecmis)||[]).concat([{z:new Date().toISOString(), k:kim, i:metin}]).slice(-50); }
 function izinPersonelKaydet(){
   var e=function(i){ return document.getElementById(i); }, hata=e('izModalHata'), btn=e('izpKaydet');
   var dur=function(t){ if(hata){ hata.textContent=t; hata.style.display='block'; } };
   var ad=_bkTemiz(e('izpAd').value,80), gorev=_bkTemiz(e('izpGorev').value,30), gy=e('izpGy').value, giris=e('izpGiris').value;
-  var dev=_izSayi(e('izpDevir').value), hak=_izSayi(e('izpHak').value), kul=_izSayi(e('izpKul').value);
+  var dev=_izSayi(e('izpDevir').value), hak=_izSayi(e('izpHak').value), kul=_izSayi(e('izpKul').value), alt=e('izpAlt').checked;
   if(ad.length<3) return dur('Ad soyad girin.');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(giris) || giris>_izBugun()) return dur('Geçerli bir işe giriş tarihi girin.');
   if(gy && !YO[gy]) return dur('Ekip geçersiz.');
@@ -3117,9 +3228,9 @@ function izinPersonelKaydet(){
   var id0=_izPDuz&&_izPDuz.id, p=id0?(_izP||[]).filter(function(x){ return x.id===id0; })[0]:null, id=p?p.id:_bkKat(ad);
   if(!p && (_izP||[]).some(function(x){ return x.id===id; })) return dur('Bu isimde bir personel zaten var'+((_izP||[]).filter(function(x){ return x.id===id && !x.aktif; }).length?' (Ayrılanlar listesinde — oradan geri alabilirsiniz).':'.'));
   if(!db) return;
-  var yil=(_izP&&_izP[0]&&_izP[0].yil)||+_izBugun().slice(0,4), kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'', z=new Date().toISOString();
-  var deg=[]; if(p){ if(p.ad!==ad) deg.push('ad: '+p.ad+' → '+ad); if(p.gorev!==gorev) deg.push('görev: '+p.gorev+' → '+gorev); if((p.gy||'')!==gy) deg.push('ekip: '+(p.gy||'ekipsiz')+' → '+(gy||'ekipsiz')); if(p.giris!==giris) deg.push('giriş: '+_izTr(p.giris)+' → '+_izTr(giris)); if(p.devir!==dev) deg.push('devir: '+p.devir+' → '+dev); if(p.hak!==hak) deg.push('hak: '+p.hak+' → '+hak); if(p.kul0!==kul) deg.push('panel öncesi kullanılan: '+p.kul0+' → '+kul); if(!deg.length){ izinModalKapa(); return; } }
-  var veri={ad:ad, gorev:gorev, gy:gy, giris:giris, devir:dev, hak:hak, kul0:kul, elle:true, guncel:z, guncelleyen:kim, gecmis:_izGecmisEkle(p, p?deg.join(' · '):'Panelden eklendi ('+gorev+(gy?' · '+gy:'')+')')};
+  var yil=_izAktifYil(), kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'', z=new Date().toISOString();
+  var deg=[]; if(p){ if(p.ad!==ad) deg.push('ad: '+p.ad+' → '+ad); if(p.gorev!==gorev) deg.push('görev: '+p.gorev+' → '+gorev); if((p.gy||'')!==gy) deg.push('ekip: '+(p.gy||'ekipsiz')+' → '+(gy||'ekipsiz')); if(p.giris!==giris) deg.push('giriş: '+_izTr(p.giris)+' → '+_izTr(giris)); if(p.devir!==dev) deg.push('devir: '+p.devir+' → '+dev); if(p.hak!==hak) deg.push('hak: '+p.hak+' → '+hak); if(p.altSinir!==alt) deg.push('yasal alt sınır 20 gün: '+(alt?'işaretlendi':'kaldırıldı')); if(p.kul0!==kul) deg.push('panel öncesi kullanılan: '+p.kul0+' → '+kul); if(!deg.length){ izinModalKapa(); return; } }
+  var veri={ad:ad, gorev:gorev, gy:gy, giris:giris, devir:dev, hak:hak, kul0:kul, altSinir:alt, elle:true, guncel:z, guncelleyen:kim, gecmis:_izGecmisEkle(p, p?deg.join(' · '):'Panelden eklendi ('+gorev+(gy?' · '+gy:'')+')')};
   if(p && p.hak!==hak){ veri.hakManuel=true; veri.hakNot='Elle: '+_izGunYaz(p.hak)+' → '+_izGunYaz(hak); }
   if(!p){ veri.yil=yil; veri.aktif=true; veri.kaynak='panel'; veri.not0=''; veri.excelAd=''; }
   btn.disabled=true; btn.textContent='⏳ Kaydediliyor...';
@@ -3133,7 +3244,7 @@ function izinPersonelAyrildi(){
   var p=(_izP||[]).filter(function(x){ return x.id===(_izPDuz&&_izPDuz.id); })[0], c=(document.getElementById('izpCikis')||{}).value||'';
   var hata=document.getElementById('izModalHata'); if(!p) return;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(c) || c<p.giris){ if(hata){ hata.textContent='Geçerli bir çıkış tarihi girin.'; hata.style.display='block'; } return; }
-  var d=_izDurum(p), ileri=d.kayit.filter(function(x){ return x.bit>c; }).length;
+  var d=_izDurum(p,null,c), ileri=d.kayit.filter(function(x){ return x.bit>c; }).length;
   if(!confirm(p.ad+' '+_izTr(c)+' tarihinde ayrıldı olarak işaretlensin mi?\nKalan izin: '+_izGunYaz(d.kal)+' gün'+(ileri?'\n⚠️ Çıkış tarihinden sonra '+ileri+' planlı izin kaydı var; gerekirse iptal edin.':''))) return;
   var kim=(dashAuth&&dashAuth.currentUser&&dashAuth.currentUser.email)||'';
   db.collection('izinPersonel').doc(p.id).set({aktif:false, cikis:c, cikisKalan:d.kal, guncel:new Date().toISOString(), guncelleyen:kim, gecmis:_izGecmisEkle(p, 'Ayrıldı: '+_izTr(c)+' · kalan izin '+_izGunYaz(d.kal)+' gün')}, {merge:true})
