@@ -515,6 +515,17 @@ function raporlariOku(){
   }catch(e){return [];}
 }
 
+// v69: Dönem listesine rapor bulunan yıllar eklenir ("2026 Yılı", "2027 Yılı"…); yeni yıl kendiliğinden gelir
+function _donemYillari(raporlar){
+  var sel=document.getElementById('fDonem'); if(!sel) return;
+  var y=Object.create(null); y[new Date().getFullYear()]=1;
+  raporlar.forEach(function(r){ var t=new Date(r.tarih||''), n=t.getFullYear(); if(n>=2020 && n<=2099) y[n]=1; });
+  var l=Object.keys(y).sort().reverse(), var0=[].filter.call(sel.options,function(o){ return /^\d{4}$/.test(o.value); });
+  if(var0.map(function(o){ return o.value; }).join()===l.join()) return;
+  var v=sel.value, son=sel.querySelector('option[value="tumu"]'); var0.forEach(function(o){ sel.removeChild(o); });
+  l.forEach(function(n){ var o=document.createElement('option'); o.value=n; o.textContent=n+' Yılı'; sel.insertBefore(o,son); });
+  sel.value=v; if(sel.selectedIndex<0) sel.value='ay';
+}
 function donemFiltre(raporlar,donem){
   var now=new Date();
   return raporlar.filter(function(r){
@@ -523,6 +534,7 @@ function donemFiltre(raporlar,donem){
     if(donem==='bugun')return t.toDateString()===now.toDateString();
     if(donem==='hafta'){var hb=new Date(now);hb.setDate(now.getDate()-((now.getDay()+6)%7));hb.setHours(0,0,0,0);return t>=hb;}
     if(donem==='ay')return t.getMonth()===now.getMonth()&&t.getFullYear()===now.getFullYear();
+    if(/^\d{4}$/.test(donem))return t.getFullYear()===+donem;
     return true;
   });
 }
@@ -2127,7 +2139,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-12-29a';
+var SURUM='2026-12-29b';
 (function(){
   var son=0;
   function bant(){
@@ -4317,7 +4329,7 @@ function guncelle(){
   }
 }
 function _guncelleIc(){
-  var tum=raporlariOku();
+  var tum=raporlariOku(); _donemYillari(tum);
   var donem=document.getElementById('fDonem').value;
   var gy=document.getElementById('fGY').value;
   var st=document.getElementById('fST').value;
@@ -4406,7 +4418,7 @@ function _guncelleIc(){
   k1+=secHd('📋 Genel Bilgiler');
   k1+=row('Grup Yöneticisi', gyAdı);
   k1+=row('Satış Temsilcisi', stAdı);
-  k1+=row('Dönem', donem==='bugun'?'Bugün':donem==='hafta'?'Bu Hafta':donem==='ay'?'Bu Ay':'Tümü');
+  k1+=row('Dönem', donem==='bugun'?'Bugün':donem==='hafta'?'Bu Hafta':donem==='ay'?'Bu Ay':/^\d{4}$/.test(donem)?donem+' Yılı':'Tümü');
   k1+=row('Toplam Rapor', data.length+' rapor');
   k1+=row('Toplam Günlük KM', topKM>0?topKM.toLocaleString('tr-TR')+' km':'—');
   var kmHatali=data.filter(function(r){ return r._kmHata; });
