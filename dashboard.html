@@ -280,10 +280,12 @@ table.bk-dar>thead>tr>th:first-child{z-index:4;}
       </div>
       <div class="filter-group">
         <label>Dönem</label>
-        <select class="fsel" id="fDonem" onchange="_musteriSeciminiSifirla();guncelle();">
+        <select class="fsel" id="fDonem" onchange="_musteriSeciminiSifirla();raporTekrarDene();">
           <option value="bugun">Bugün</option>
           <option value="hafta">Bu Hafta</option>
           <option value="ay" selected>Bu Ay</option>
+          <option value="yil">Bu Yıl</option>
+          <option value="2026">2026 Yılı</option>
           <option value="tumu">Tümü</option>
         </select>
       </div>
@@ -515,6 +517,53 @@ function raporlariOku(){
   }catch(e){return [];}
 }
 
+// v69: "Bu Yıl" içinde bulunulan yıldır; geçmiş yıllar ("2026 Yılı"…) listeye her yıl kendiliğinden eklenir
+function _donemYillari(){
+  var sel=document.getElementById('fDonem'); if(!sel) return;
+  var bu=new Date().getFullYear(), l=[]; for(var n=Math.max(2026,bu-1); n>=2026; n--) l.push(String(n));
+  var eski=[].filter.call(sel.options,function(o){ return /^\d{4}$/.test(o.value); });
+  if(eski.map(function(o){ return o.value; }).join()===l.join()) return;
+  var v=sel.value, son=sel.querySelector('option[value="tumu"]'); eski.forEach(function(o){ sel.removeChild(o); });
+  l.forEach(function(y){ var o=document.createElement('option'); o.value=y; o.textContent=y+' Yılı'; sel.insertBefore(o,son); });
+  sel.value=v; if(sel.selectedIndex<0) sel.value='ay';
+}
+// v69: Müdür'de açılışta yalnız bu ayın (ve geçen haftanın) raporları okunur; "Bu Yıl", geçmiş yıl ve "Tümü" seçilince yüklenir (günlük okuma kotası).
+// GY kendi raporlarının tamamını okur (tarih aralığı + GY sorgusu ek dizin ister; sayı küçüktür).
+var _rpD=Object.create(null), _rpHata=Object.create(null);   // anahtar → {bas,bit,hazir,docs,kes}
+function _rpAnahtar(donem){
+  if(_dashKullanici && _dashKullanici.gy) return 'tumu';
+  if(/^\d{4}$/.test(donem)) return +donem===new Date().getFullYear()?'yil':donem;
+  return (donem==='yil' || donem==='tumu')?donem:'ay';
+}
+function _rpAralik(k){
+  var d=new Date();
+  if(k==='tumu') return ['','9999'];
+  if(k==='yil') return [d.getFullYear()+'-01-01','9999'];
+  if(/^\d{4}$/.test(k)) return [k+'-01-01',k+'-12-31'];
+  var ay=ipISO(new Date(d.getFullYear(),d.getMonth(),1)), hf=ipISO(new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)-7));
+  return [ay<hf?ay:hf,'9999'];
+}
+function _rpKapsar(bas,bit){ return Object.keys(_rpD).some(function(k){ var x=_rpD[k]; return x.hazir && x.bas<=bas && x.bit>=bit; }); }
+function _raporIste(k, ana){
+  if(!db || _rpD[k] || _rpHata[k]) return;
+  var a=_rpAralik(k), x=_rpD[k]={bas:a[0], bit:a[1], hazir:false, docs:[], kes:null}, q=db.collection('raporlar');
+  if(_dashKullanici && _dashKullanici.gy) q=q.where('yonetici','==',_dashKullanici.gy);
+  else if(k!=='tumu'){ q=q.where('tarih','>=',x.bas); if(x.bit!=='9999') q=q.where('tarih','<=',x.bit); }
+  x.kes=q.onSnapshot(function(sn){
+    if(_rpD[k]!==x) return;
+    x.docs=sn.docs.map(function(d){ return {id:d.id, v:d.data()}; }); x.hazir=true;
+    Object.keys(_rpD).forEach(function(o){ var y=_rpD[o]; if(o!==k && y.bas>=x.bas && y.bit<=x.bit){ delete _rpD[o]; if(typeof y.kes==='function') y.kes(); } });   // daha geniş aralık geldi
+    var m=Object.create(null); Object.keys(_rpD).forEach(function(o){ _rpD[o].docs.forEach(function(d){ m[d.id]=d.v; }); });
+    _canliRaporlar=Object.keys(m).map(function(i){ return m[i]; }); _firestoreHata=''; _firestoreHazir=true;
+    if(ana) gyDegisti();
+    guncelle(); if(typeof IPD!=='undefined' && IPD.acik) _isPlanCiz();
+  }, function(err){
+    console.warn('Firestore dinleme hatasi:', err.message); if(_rpD[k]===x) delete _rpD[k];
+    if(ana){ _firestoreHata=err.message||String(err); _dinleyiciBasladi=false; } else _rpHata[k]=err.message||String(err);   // ana sorgu tekrar girişte yeniden denenir
+    guncelle();
+  });
+}
+function raporTekrarDene(){ _rpHata=Object.create(null); guncelle(); }
 function donemFiltre(raporlar,donem){
   var now=new Date();
   return raporlar.filter(function(r){
@@ -523,6 +572,8 @@ function donemFiltre(raporlar,donem){
     if(donem==='bugun')return t.toDateString()===now.toDateString();
     if(donem==='hafta'){var hb=new Date(now);hb.setDate(now.getDate()-((now.getDay()+6)%7));hb.setHours(0,0,0,0);return t>=hb;}
     if(donem==='ay')return t.getMonth()===now.getMonth()&&t.getFullYear()===now.getFullYear();
+    if(donem==='yil')return t.getFullYear()===now.getFullYear();
+    if(/^\d{4}$/.test(donem))return t.getFullYear()===+donem;
     return true;
   });
 }
@@ -1369,6 +1420,7 @@ function _ipdIzinVar(gy, tarih){   // true / false / null (izin verisi henüz yo
   return l.some(function(x){ return ipAnah(x.ad)===a && x.bas<=tarih && x.bit>=tarih; });
 }
 function _ipdRaporlar(gy, gunler){   // GY'nin o haftaki saha raporları [{t, st, nokta, stant}]
+  if(_firestoreHazir) gunler.forEach(function(t){ if(t && !_rpKapsar(t,t)) _raporIste(_rpAnahtar(t.slice(0,4))); });   // v69: geçmiş haftanın yılı yüklü değilse yüklenir
   var l=[];
   (_canliRaporlar||[]).forEach(function(r){ if(!r || r.yonetici!==gy || gunler.indexOf(r.tarih)<0 || r.gunler==='Özel Çalışma') return;
     var st=Object.create(null); if(r.st) st[r.st]=1; (Array.isArray(r.noktalar)?r.noktalar:[]).forEach(function(n){ if(n && n.noktaST) st[n.noktaST]=1; });
@@ -2127,7 +2179,7 @@ function _aracCiz(sadeceArama){
 }
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-12-29a';
+var SURUM='2026-12-29d';
 (function(){
   var son=0;
   function bant(){
@@ -4317,8 +4369,16 @@ function guncelle(){
   }
 }
 function _guncelleIc(){
-  var tum=raporlariOku();
+  _donemYillari();
   var donem=document.getElementById('fDonem').value;
+  if(_firestoreHazir){ var _ra=_rpAnahtar(donem), _rg=_rpAralik(_ra);
+    if(!_rpKapsar(_rg[0],_rg[1])){ _raporIste(_ra);
+      if(!_rpKapsar(_rg[0],_rg[1])){
+        ['oRapor','oNokta','oSKU','oSKT','oSO','oStant','oPuan'].forEach(function(id){ document.getElementById(id).textContent='…'; }); document.getElementById('oSOPay').textContent='';
+        document.getElementById('icerik').innerHTML='<div class="empty" id="raporYukleniyor"><div style="font-size:13px;font-weight:600;">'+(_rpHata[_ra]?'⚠️ Raporlar yüklenemedi: '+_kac(_rpHata[_ra])+'<br><button type="button" onclick="raporTekrarDene()" style="margin-top:10px;border:none;border-radius:8px;padding:8px 14px;background:#1E3A5F;color:#fff;font-weight:700;cursor:pointer;">Tekrar dene</button>':'⏳ Seçilen dönemin raporları yükleniyor…')+'</div></div>';
+        return;
+      } } }
+  var tum=raporlariOku();
   var gy=document.getElementById('fGY').value;
   var st=document.getElementById('fST').value;
 
@@ -4406,7 +4466,7 @@ function _guncelleIc(){
   k1+=secHd('📋 Genel Bilgiler');
   k1+=row('Grup Yöneticisi', gyAdı);
   k1+=row('Satış Temsilcisi', stAdı);
-  k1+=row('Dönem', donem==='bugun'?'Bugün':donem==='hafta'?'Bu Hafta':donem==='ay'?'Bu Ay':'Tümü');
+  k1+=row('Dönem', donem==='bugun'?'Bugün':donem==='hafta'?'Bu Hafta':donem==='ay'?'Bu Ay':donem==='yil'?'Bu Yıl':/^\d{4}$/.test(donem)?donem+' Yılı':'Tümü');
   k1+=row('Toplam Rapor', data.length+' rapor');
   k1+=row('Toplam Günlük KM', topKM>0?topKM.toLocaleString('tr-TR')+' km':'—');
   var kmHatali=data.filter(function(r){ return r._kmHata; });
@@ -5010,21 +5070,8 @@ function musteriAdlariniYayinla(){
 function raporDinleyiciBaslat(){
   if(_dinleyiciBasladi || typeof db==='undefined' || !db) return;
   _dinleyiciBasladi = true;
-  // Satış Müdürü tüm raporları, Grup Yöneticisi yalnızca kendi raporlarını okur (Firestore kuralları da bunu zorlar)
-  var sorgu = db.collection('raporlar');
-  if(_dashKullanici && _dashKullanici.gy) sorgu = sorgu.where('yonetici','==',_dashKullanici.gy);
-  sorgu.onSnapshot(function(snapshot){
-    _firestoreHata = '';
-    _canliRaporlar = snapshot.docs.map(function(d){return d.data();});
-    _firestoreHazir = true;
-    gyDegisti();
-    guncelle();
-  }, function(err){
-    console.warn('Firestore dinleme hatasi:', err.message);
-    _firestoreHata = err.message || String(err);
-    _dinleyiciBasladi = false;   // tekrar girişte yeniden denenebilsin
-    guncelle();
-  });
+  // Satış Müdürü tüm ekiplerin, Grup Yöneticisi yalnızca kendi raporlarını okur (Firestore kuralları da bunu zorlar)
+  _raporIste(_rpAnahtar('ay'), true);
 }
 </script>
 
