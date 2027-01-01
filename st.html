@@ -208,7 +208,7 @@ var ONIZLEME=false, ONZ_LISTE=[];   // v58: Müdür e-postası sayfada değil; r
 var BEN=null, GOREVLER=[], GSEC='', LISTE=null, GIR={}, BEKLEYEN={}, HATA={}, DINLE=null, YUKLENIYOR=false;
 
 // ── Sürüm kontrolü: sayfa gün boyu açık kalsa da yeni yayın gelince kendini günceller ──
-var SURUM='2026-11-21a';
+var SURUM='2027-01-01a';
 (function(){
   var son=0;
   function bant(){
@@ -283,6 +283,7 @@ if(auth) auth.onAuthStateChanged(function(u){
     if(!d.exists){ gHata('Hesabınız henüz tanımlanmamış. Satış Müdürünüze bildirin.'); auth.signOut(); return; }
     var v=d.data()||{};
     BEN={email:e, st:temiz(v.st,80), gy:temiz(v.gy,60), k:temiz(v.k,6)};
+    _genelOku();
     document.getElementById('uAd').textContent=BEN.st;
     document.getElementById('uGy').textContent='ST '+BEN.k+' · '+BEN.gy;
     document.getElementById('giris').classList.add('gizli'); document.getElementById('ana').classList.remove('gizli');
@@ -297,6 +298,13 @@ if(auth) auth.onAuthStateChanged(function(u){
   });
 });
 
+// v71: tatil günleri ve "az satış" sınırı Ayarlar ekranından (ayarlar/genel); okunamazsa sayfadaki değerler geçerlidir
+function _genelOku(){
+  db.collection('ayarlar').doc('genel').get().then(function(d){ var G=(d && d.exists && d.data())||{}, t=G.tatil||{};
+    Object.keys(t).forEach(function(y){ if(!/^20\d\d$/.test(y) || !t[y]) return; Object.keys(IZ_TATIL).forEach(function(x){ if(x.slice(0,4)===y) delete IZ_TATIL[x]; }); Object.keys(t[y]).forEach(function(x){ if(t[y][x]==='d' || t[y][x]==='r') IZ_TATIL[x]=t[y][x]; }); });
+    if(G.esik && typeof G.esik.az==='number') AZ=G.esik.az;
+  }).catch(function(){});
+}
 function surumSatiri(){ var e=document.getElementById('altBilgi'); if(!e) return; var S=window.SAYAC; e.textContent='Sürüm '+SURUM+(ONIZLEME?' · Yönetici önizlemesi':'')+(BEN&&BEN.k?' · ST '+BEN.k:'')+(S?(S.ok?' · Sayaç ✓':' · Sayaç ✗ '+String(S.hata||'').slice(0,80)):''); }
 // ── Yönetici önizlemesi: Müdür kendi e-postasıyla girer, ST seçer, o ST'nin ekranını salt okunur görür (yazma ve sayaç yok) ──
 function yonFormu(){ document.getElementById('yonForm').classList.toggle('gizli'); }
